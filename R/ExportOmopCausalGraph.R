@@ -1,10 +1,12 @@
 #' Export an OmopCausalGraph to a JSON-LD file
 #'
 #' @description
-#' Serializes the DAG to a JSON-LD lockfile. OMOP concept IDs are expressed as
-#' Athena IRIs (`https://athena.ohdsi.org/search-terms/terms/{conceptId}`).
-#' The `@context` URL is documentary and bundled in
-#' `inst/jsonld/context-v1.json`; it need not resolve at version 0.1.0.
+#' Serializes the DAG to a JSON-LD lockfile. When a node has a known OMOP
+#' concept ID, it is expressed as an Athena IRI
+#' (`https://athena.ohdsi.org/search-terms/terms/{conceptId}`); nodes without a
+#' concept ID omit `@id` and store `conceptId` as `null`. The `@context` URL is
+#' documentary and bundled in `inst/jsonld/context-v1.json`; it need not resolve
+#' at version 0.1.0.
 #'
 #' `PhenotypeLibrary` bindings in reference mode emit only `phenotypeId` +
 #' `commitHash` + `repo`. Resolved `PhenotypeLibrary`, `atlasJson`, and `capr`
@@ -17,7 +19,7 @@
 #'
 #' @examples
 #' \dontrun{
-#' exportOmopCausalGraph <- emptyOmopCausalGraph("Study")
+#' omopCausalGraph <- emptyOmopCausalGraph("Study")
 #' exportOmopCausalGraph(omopCausalGraph, "study.json")
 #' }
 #'
@@ -36,12 +38,21 @@ exportOmopCausalGraph <- function(omopCausalGraph, path) {
   adjSets    <- omopCausalGraph$adjustmentSets()
 
   constructsLd <- lapply(seq_len(nrow(constructs)), function(i) {
-    list(
-      `@id`     = sprintf("https://athena.ohdsi.org/search-terms/terms/%d", constructs$conceptId[i]),
+    constructRecord <- list(
       name      = constructs$name[i],
       conceptId = constructs$conceptId[i],
       domain    = constructs$domain[i]
     )
+    if (!is.na(constructs$conceptId[i])) {
+      constructRecord <- c(
+        list(`@id` = sprintf(
+          "https://athena.ohdsi.org/search-terms/terms/%d",
+          constructs$conceptId[i]
+        )),
+        constructRecord
+      )
+    }
+    constructRecord
   })
 
   edgesLd <- lapply(seq_len(nrow(edges)), function(i) {
@@ -65,7 +76,7 @@ exportOmopCausalGraph <- function(omopCausalGraph, path) {
       if (activeDef$type %in% c("atlasJson", "capr") ||
           (activeDef$type == "PhenotypeLibrary" && isTRUE(activeDef$resolved))) {
         rec$json   <- activeDef$json
-        rec$sha256 <- activeDef$sha256
+        rec$sha256 <- .plainHash(activeDef$sha256)
       }
       if (activeDef$type == "PhenotypeLibrary") {
         rec$phenotypeId <- activeDef$phenotypeId
@@ -105,6 +116,13 @@ exportOmopCausalGraph <- function(omopCausalGraph, path) {
     adjustmentSets = adjSetsLd
   )
 
-  jsonlite::write_json(doc, path, pretty = TRUE, auto_unbox = TRUE)
+  jsonlite::write_json(
+    doc,
+    path,
+    pretty     = TRUE,
+    auto_unbox = TRUE,
+    na         = "null",
+    null       = "null"
+  )
   invisible(path)
 }

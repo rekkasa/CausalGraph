@@ -1,3 +1,12 @@
+# OMOP PERSON columns supported as demographic bindings.
+#' @noRd
+.demographicsColumns <- c(
+  "gender_concept_id", "year_of_birth", "race_concept_id",
+  "ethnicity_concept_id", "location_id", "care_site_id",
+  "person_source_value", "gender_source_value",
+  "race_source_value", "ethnicity_source_value"
+)
+
 #' Bind a phenotype definition to a DAG node
 #'
 #' @description
@@ -67,7 +76,7 @@ bindPhenotype <- function(omopCausalGraph, node, type, definition, alias = NULL,
       list(
         type   = "atlasJson",
         json   = definition,
-        sha256 = as.character(openssl::sha256(chartr("", "", definition)))
+        sha256 = .sha256Text(definition)
       )
     },
 
@@ -82,7 +91,7 @@ bindPhenotype <- function(omopCausalGraph, node, type, definition, alias = NULL,
       list(
         type   = "capr",
         json   = as.character(compiledJson),
-        sha256 = as.character(openssl::sha256(as.character(compiledJson)))
+        sha256 = .sha256Text(as.character(compiledJson))
       )
     },
 
@@ -116,12 +125,7 @@ bindPhenotype <- function(omopCausalGraph, node, type, definition, alias = NULL,
     },
 
     demographics = {
-      validColumns <- c(
-        "gender_concept_id", "year_of_birth", "race_concept_id",
-        "ethnicity_concept_id", "location_id", "care_site_id",
-        "person_source_value", "gender_source_value",
-        "race_source_value", "ethnicity_source_value"
-      )
+      validColumns <- .demographicsColumns
       if (!definition %in% validColumns) {
         stop(sprintf(
           "'definition' for type 'demographics' must be one of: %s.",
@@ -152,7 +156,7 @@ bindPhenotype <- function(omopCausalGraph, node, type, definition, alias = NULL,
   )
   jsonStr             <- paste(responseLines, collapse = "\n")
   bindingData$json     <- jsonStr
-  bindingData$sha256   <- as.character(openssl::sha256(jsonStr))
+  bindingData$sha256   <- .sha256Text(jsonStr)
   bindingData$resolved <- TRUE
   bindingData
 }

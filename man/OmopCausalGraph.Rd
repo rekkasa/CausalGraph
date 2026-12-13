@@ -37,12 +37,15 @@ validation, analytics, binding, execution, and serialization families.
     \item \href{#method-OmopCausalGraph-metadata}{\code{OmopCausalGraph$metadata()}}
     \item \href{#method-OmopCausalGraph-roles}{\code{OmopCausalGraph$roles()}}
     \item \href{#method-OmopCausalGraph-adjustmentSets}{\code{OmopCausalGraph$adjustmentSets()}}
+    \item \href{#method-OmopCausalGraph-nodeIds}{\code{OmopCausalGraph$nodeIds()}}
     \item \href{#method-OmopCausalGraph-addNodeImpl}{\code{OmopCausalGraph$addNodeImpl()}}
     \item \href{#method-OmopCausalGraph-addEdgeImpl}{\code{OmopCausalGraph$addEdgeImpl()}}
     \item \href{#method-OmopCausalGraph-setRoleImpl}{\code{OmopCausalGraph$setRoleImpl()}}
     \item \href{#method-OmopCausalGraph-bindPhenotypeImpl}{\code{OmopCausalGraph$bindPhenotypeImpl()}}
     \item \href{#method-OmopCausalGraph-setActiveBindingImpl}{\code{OmopCausalGraph$setActiveBindingImpl()}}
     \item \href{#method-OmopCausalGraph-setAdjustmentSetImpl}{\code{OmopCausalGraph$setAdjustmentSetImpl()}}
+    \item \href{#method-OmopCausalGraph-setNodeIdsImpl}{\code{OmopCausalGraph$setNodeIdsImpl()}}
+    \item \href{#method-OmopCausalGraph-restoreMetadataImpl}{\code{OmopCausalGraph$restoreMetadataImpl()}}
     \item \href{#method-OmopCausalGraph-clone}{\code{OmopCausalGraph$clone()}}
   }
 }
@@ -172,6 +175,19 @@ validation, analytics, binding, execution, and serialization families.
 }
 
 \if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-OmopCausalGraph-nodeIds"></a>}}
+\if{latex}{\out{\hypertarget{method-OmopCausalGraph-nodeIds}{}}}
+\subsection{\code{OmopCausalGraph$nodeIds()}}{
+  Return the stable CausalJSON node ID map. Names are node
+names; values are local ID tokens.
+  \subsection{Usage}{
+    \if{html}{\out{<div class="r">}}
+    \preformatted{OmopCausalGraph$nodeIds()}
+    \if{html}{\out{</div>}}
+  }
+}
+
+\if{html}{\out{<hr>}}
 \if{html}{\out{<a id="method-OmopCausalGraph-addNodeImpl"></a>}}
 \if{latex}{\out{\hypertarget{method-OmopCausalGraph-addNodeImpl}{}}}
 \subsection{\code{OmopCausalGraph$addNodeImpl()}}{
@@ -185,7 +201,7 @@ validation, analytics, binding, execution, and serialization families.
     \if{html}{\out{<div class="arguments">}}
     \describe{
       \item{\code{name}}{Node name.}
-      \item{\code{conceptId}}{OMOP concept ID.}
+      \item{\code{conceptId}}{OMOP concept ID or \code{NA_integer_}.}
       \item{\code{domain}}{OMOP domain string or NA.}
     }
     \if{html}{\out{</div>}}
@@ -290,6 +306,44 @@ validation, analytics, binding, execution, and serialization families.
       \item{\code{key}}{Character key \code{"<exposure>__<outcome>"}.}
       \item{\code{index}}{Integer index into the available sets.}
       \item{\code{nodes}}{Character vector of the chosen set.}
+    }
+    \if{html}{\out{</div>}}
+  }
+}
+
+\if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-OmopCausalGraph-setNodeIdsImpl"></a>}}
+\if{latex}{\out{\hypertarget{method-OmopCausalGraph-setNodeIdsImpl}{}}}
+\subsection{\code{OmopCausalGraph$setNodeIdsImpl()}}{
+  Restore the complete local bundle node ID map.
+  \subsection{Usage}{
+    \if{html}{\out{<div class="r">}}
+    \preformatted{OmopCausalGraph$setNodeIdsImpl(ids)}
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Arguments}{
+    \if{html}{\out{<div class="arguments">}}
+    \describe{
+      \item{\code{ids}}{Named character vector; names are node names.}
+    }
+    \if{html}{\out{</div>}}
+  }
+}
+
+\if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-OmopCausalGraph-restoreMetadataImpl"></a>}}
+\if{latex}{\out{\hypertarget{method-OmopCausalGraph-restoreMetadataImpl}{}}}
+\subsection{\code{OmopCausalGraph$restoreMetadataImpl()}}{
+  Restore original study metadata, including creation time.
+  \subsection{Usage}{
+    \if{html}{\out{<div class="r">}}
+    \preformatted{OmopCausalGraph$restoreMetadataImpl(metadata)}
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Arguments}{
+    \if{html}{\out{<div class="arguments">}}
+    \describe{
+      \item{\code{metadata}}{Named list of study metadata.}
     }
     \if{html}{\out{</div>}}
   }

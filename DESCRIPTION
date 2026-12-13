@@ -10,7 +10,9 @@ Description: Bridges causal directed acyclic graphs (DAGs) with OMOP Common Data
     binding registry, and study metadata in a single mutable object. The
     pipe-friendly API lets analysts incrementally build a study DAG, bind
     executable phenotypes to nodes, compute minimal adjustment sets, and generate
-    only the required cohorts in a target OMOP CDM.
+    only the required cohorts in a target OMOP CDM. Graphs can be serialized as a
+    single JSON-LD lockfile or as a validated CausalJSON 0.2 bundle with companion
+    phenotype and package-state documents.
 License: Apache License (>= 2)
 Encoding: UTF-8
 LazyData: true
@@ -20,9 +22,9 @@ VignetteBuilder: knitr
 Imports:
     R6,
     dagitty,
+    ggplot2,
     ggraph,
     ggrepel,
-    ggplot2,
     igraph,
     jsonlite,
     openssl

@@ -26,6 +26,7 @@ OmopCausalGraph <- R6::R6Class(
     metadata_        = NULL,
     roles_           = NULL,
     adjustmentSets_  = NULL,
+    nodeIds_         = NULL,
 
     # Role conflict rules: pairs that cannot coexist on the same node
     roleConflicts_ = list(
@@ -50,7 +51,8 @@ OmopCausalGraph <- R6::R6Class(
                           description = NA_character_,
                           author      = NA_character_,
                           orcid       = NA_character_) {
-      if (!is.character(name) || length(name) != 1L || nchar(name) == 0L) {
+      if (!is.character(name) || length(name) != 1L || is.na(name) ||
+          !nzchar(trimws(name))) {
         stop("'name' must be a single non-empty character string.", call. = FALSE)
       }
       self$name <- name
@@ -81,6 +83,7 @@ OmopCausalGraph <- R6::R6Class(
         stringsAsFactors = FALSE
       )
       private$adjustmentSets_ <- list()
+      private$nodeIds_        <- character(0)
       private$dagittyGraph_   <- dagitty::dagitty("dag { }")
 
       invisible(self)
@@ -135,11 +138,15 @@ OmopCausalGraph <- R6::R6Class(
     #' @description Return the chosen adjustment sets list.
     adjustmentSets = function() private$adjustmentSets_,
 
+    #' @description Return the stable CausalJSON node ID map. Names are node
+    #'   names; values are local ID tokens.
+    nodeIds = function() private$nodeIds_,
+
     # ---- Mutation implementations -----------------------------------------
 
     #' @description Add a node to the DAG.
     #' @param name Node name.
-    #' @param conceptId OMOP concept ID.
+    #' @param conceptId OMOP concept ID or `NA_integer_`.
     #' @param domain OMOP domain string or NA.
     addNodeImpl = function(name, conceptId, domain) {
       private$constructs_ <- rbind(
@@ -147,6 +154,19 @@ OmopCausalGraph <- R6::R6Class(
         data.frame(name = name, conceptId = conceptId, domain = domain,
                    stringsAsFactors = FALSE)
       )
+      if (is.null(private$nodeIds_) || !name %in% names(private$nodeIds_)) {
+        newNodeId <- .makeNodeId(name)
+        if (newNodeId %in% unname(private$nodeIds_)) {
+          stop(sprintf(
+            "Could not assign a unique bundle node ID to '%s'.",
+            name
+          ), call. = FALSE)
+        }
+        private$nodeIds_ <- c(
+          private$nodeIds_,
+          stats::setNames(newNodeId, name)
+        )
+      }
       private$dagittyGraph_ <- rebuildDagitty(
         private$constructs_, private$edges_, private$roles_
       )
@@ -228,6 +248,52 @@ OmopCausalGraph <- R6::R6Class(
     #' @param nodes Character vector of the chosen set.
     setAdjustmentSetImpl = function(key, index, nodes) {
       private$adjustmentSets_[[key]] <- list(index = index, nodes = nodes)
+      invisible(self)
+    },
+
+    #' @description Restore the complete local bundle node ID map.
+    #' @param ids Named character vector; names are node names.
+    setNodeIdsImpl = function(ids) {
+      if (!is.character(ids) || is.null(names(ids))) {
+        stop("'ids' must be a named character vector.", call. = FALSE)
+      }
+      nodeNames <- private$constructs_$name
+      if (!setequal(names(ids), nodeNames)) {
+        stop(
+          "'ids' must name every construct exactly once.",
+          call. = FALSE
+        )
+      }
+      if (anyDuplicated(unname(ids)) > 0L) {
+        stop("Bundle node IDs must be unique.", call. = FALSE)
+      }
+      invalidIds <- unname(ids)[
+        !grepl("\\A[A-Za-z0-9_]{1,64}\\z", unname(ids), perl = TRUE)
+      ]
+      if (length(invalidIds) > 0L) {
+        stop(sprintf(
+          "Invalid bundle node ID(s): %s.",
+          paste(invalidIds, collapse = ", ")
+        ), call. = FALSE)
+      }
+      private$nodeIds_ <- ids
+      invisible(self)
+    },
+
+    #' @description Restore original study metadata, including creation time.
+    #' @param metadata Named list of study metadata.
+    restoreMetadataImpl = function(metadata) {
+      if (!is.list(metadata) ||
+          !is.character(metadata$name) ||
+          length(metadata$name) != 1L ||
+          nchar(metadata$name) == 0L) {
+        stop(
+          "'metadata' must contain a non-empty study name.",
+          call. = FALSE
+        )
+      }
+      private$metadata_ <- metadata
+      self$name         <- metadata$name
       invisible(self)
     }
   )

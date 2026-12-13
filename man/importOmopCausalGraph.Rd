@@ -25,6 +25,8 @@ omopCausalGraph <- importOmopCausalGraph("study.json")
 }
 \seealso{
 Other serialization:
-\code{\link[=exportOmopCausalGraph]{exportOmopCausalGraph()}}
+\code{\link[=exportGraphBundle]{exportGraphBundle()}},
+\code{\link[=exportOmopCausalGraph]{exportOmopCausalGraph()}},
+\code{\link[=importGraphBundle]{importGraphBundle()}}
 }
 \concept{serialization}

@@ -4,14 +4,15 @@
 \alias{addNode}
 \title{Add a construct node to an OmopCausalGraph}
 \usage{
-addNode(omopCausalGraph, name, conceptId, domain = NA_character_)
+addNode(omopCausalGraph, name, conceptId = NA_integer_, domain = NA_character_)
 }
 \arguments{
 \item{omopCausalGraph}{An \code{OmopCausalGraph} object.}
 
 \item{name}{Node name (character scalar, must be unique within the DAG).}
 
-\item{conceptId}{OMOP Standard Concept ID (positive integer or coercible).}
+\item{conceptId}{Optional OMOP Standard Concept ID (positive integer or
+coercible). Defaults to \code{NA_integer_}.}
 
 \item{domain}{OMOP domain string or \code{NA}. Must be a member of the internal
 \code{omop_domains} vector if supplied.}
@@ -20,13 +21,21 @@ addNode(omopCausalGraph, name, conceptId, domain = NA_character_)
 \code{omopCausalGraph}, invisibly.
 }
 \description{
-Adds a single construct node anchored to an OMOP Standard Concept ID.
-The \code{domain} is validated against the bundled \code{omop_domains} internal vector;
-pass \code{NA} to leave it unspecified.
+Adds a single construct node. An OMOP Standard Concept ID is optional: pass
+a positive integer to anchor the construct, or omit \code{conceptId} (or pass
+\code{NA}) when the construct has no verified concept yet. The \code{domain} is
+validated against the bundled \code{omop_domains} internal vector; pass \code{NA} to
+leave it unspecified.
 }
 \examples{
 omopCausalGraph <- emptyOmopCausalGraph("Example")
-omopCausalGraph <- addNode(omopCausalGraph, "Hypertension", conceptId = 320128L, domain = "Condition")
+omopCausalGraph <- addNode(
+  omopCausalGraph,
+  "Hypertension",
+  conceptId = 320128L,
+  domain = "Condition"
+)
+omopCausalGraph <- addNode(omopCausalGraph, "Unanchored")
 
 }
 \seealso{

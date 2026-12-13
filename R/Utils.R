@@ -1,4 +1,22 @@
 #' @noRd
+.coerceConceptId <- function(value) {
+  if (length(value) != 1L) {
+    stop("'conceptId' must be a single positive integer or NA.", call. = FALSE)
+  }
+  if (is.na(value)) {
+    return(NA_integer_)
+  }
+  if (is.character(value) && nchar(trimws(value)) == 0L) {
+    stop("'conceptId' must be a single positive integer or NA.", call. = FALSE)
+  }
+  conceptId <- suppressWarnings(as.integer(value))
+  if (is.na(conceptId) || conceptId <= 0L) {
+    stop("'conceptId' must be a single positive integer or NA.", call. = FALSE)
+  }
+  conceptId
+}
+
+#' @noRd
 detectCycle <- function(edgesData, newCause, newEffect) {
   allEdges <- rbind(
     edgesData[, c("cause", "effect"), drop = FALSE],

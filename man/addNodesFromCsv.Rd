@@ -18,7 +18,9 @@ addNodesFromCsv(omopCausalGraph, path)
 Reads a CSV file and adds all rows as nodes to the DAG. Uses all-or-nothing
 semantics: validates every row first, then adds all nodes if all pass.
 
-Required columns: \code{name}, \code{conceptId}. Optional column: \code{domain}.
+Required column: \code{name}. Optional columns: \code{conceptId} and \code{domain}. A
+missing or blank \code{conceptId} is stored as \code{NA_integer_}, matching
+\code{addNode()}'s optional concept anchor.
 }
 \examples{
 \dontrun{

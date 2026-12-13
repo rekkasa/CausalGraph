@@ -68,7 +68,8 @@ fromDagitty <- function(dagittyGraph,
       call. = FALSE
     )
   }
-  if (!is.character(name) || length(name) != 1L || is.na(name) || nchar(name) == 0L) {
+  if (!is.character(name) || length(name) != 1L || is.na(name) ||
+      !nzchar(trimws(name))) {
     stop("'name' must be a single non-empty character string.", call. = FALSE)
   }
 

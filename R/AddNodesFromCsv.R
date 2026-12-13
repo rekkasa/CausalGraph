@@ -4,7 +4,9 @@
 #' Reads a CSV file and adds all rows as nodes to the DAG. Uses all-or-nothing
 #' semantics: validates every row first, then adds all nodes if all pass.
 #'
-#' Required columns: `name`, `conceptId`. Optional column: `domain`.
+#' Required column: `name`. Optional columns: `conceptId` and `domain`. A
+#' missing or blank `conceptId` is stored as `NA_integer_`, matching
+#' `addNode()`'s optional concept anchor.
 #'
 #' @param omopCausalGraph An `OmopCausalGraph` object.
 #' @param path Path to the CSV file.
@@ -27,7 +29,7 @@ addNodesFromCsv <- function(omopCausalGraph, path) {
     stop(sprintf("File not found: '%s'.", path), call. = FALSE)
   }
   csvData      <- utils::read.csv(path, stringsAsFactors = FALSE)
-  requiredCols <- c("name", "conceptId")
+  requiredCols <- "name"
   missingCols  <- setdiff(requiredCols, names(csvData))
   if (length(missingCols) > 0) {
     stop(sprintf(
@@ -35,20 +37,44 @@ addNodesFromCsv <- function(omopCausalGraph, path) {
       paste(missingCols, collapse = ", ")
     ), call. = FALSE)
   }
+  if (!"conceptId" %in% names(csvData)) {
+    csvData$conceptId <- NA_integer_
+  }
   if (!"domain" %in% names(csvData)) csvData$domain <- NA_character_
 
-  errors <- character(0)
+  conceptIds <- rep(NA_integer_, nrow(csvData))
+  domains    <- rep(NA_character_, nrow(csvData))
+  errors     <- character(0)
   for (i in seq_len(nrow(csvData))) {
-    row       <- csvData[i, ]
-    conceptId <- suppressWarnings(as.integer(row$conceptId))
-    if (is.na(conceptId) || conceptId <= 0L) {
-      errors <- c(errors, sprintf("Row %d: invalid conceptId '%s'.", i, row$conceptId))
+    row         <- csvData[i, ]
+    rawConcept  <- row$conceptId
+    if (!is.na(rawConcept) &&
+        nchar(trimws(as.character(rawConcept))) > 0L) {
+      conceptId <- suppressWarnings(as.integer(rawConcept))
+      if (is.na(conceptId) || conceptId <= 0L) {
+        errors <- c(
+          errors,
+          sprintf("Row %d: invalid conceptId '%s'.", i, row$conceptId)
+        )
+      } else {
+        conceptIds[i] <- conceptId
+      }
     }
-    if (!is.na(row$domain) && nchar(row$domain) > 0 && !row$domain %in% omop_domains) {
-      errors <- c(errors, sprintf("Row %d: invalid domain '%s'.", i, row$domain))
+    if (!is.na(row$domain) && nchar(row$domain) > 0) {
+      if (!row$domain %in% omop_domains) {
+        errors <- c(
+          errors,
+          sprintf("Row %d: invalid domain '%s'.", i, row$domain)
+        )
+      } else {
+        domains[i] <- row$domain
+      }
     }
     if (row$name %in% omopCausalGraph$constructs()$name) {
-      errors <- c(errors, sprintf("Row %d: node '%s' already exists.", i, row$name))
+      errors <- c(
+        errors,
+        sprintf("Row %d: node '%s' already exists.", i, row$name)
+      )
     }
   }
   if (length(errors) > 0) {
@@ -56,9 +82,11 @@ addNodesFromCsv <- function(omopCausalGraph, path) {
   }
 
   for (i in seq_len(nrow(csvData))) {
-    row    <- csvData[i, ]
-    domain <- if (is.na(row$domain) || nchar(row$domain) == 0) NA_character_ else row$domain
-    omopCausalGraph$addNodeImpl(row$name, as.integer(row$conceptId), domain)
+    omopCausalGraph$addNodeImpl(
+      name      = csvData$name[i],
+      conceptId = conceptIds[i],
+      domain    = domains[i]
+    )
   }
   invisible(omopCausalGraph)
 }

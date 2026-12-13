@@ -15,10 +15,12 @@ exportOmopCausalGraph(omopCausalGraph, path)
 \code{path}, invisibly.
 }
 \description{
-Serializes the DAG to a JSON-LD lockfile. OMOP concept IDs are expressed as
-Athena IRIs (\verb{https://athena.ohdsi.org/search-terms/terms/\{conceptId\}}).
-The \verb{@context} URL is documentary and bundled in
-\code{inst/jsonld/context-v1.json}; it need not resolve at version 0.1.0.
+Serializes the DAG to a JSON-LD lockfile. When a node has a known OMOP
+concept ID, it is expressed as an Athena IRI
+(\verb{https://athena.ohdsi.org/search-terms/terms/\{conceptId\}}); nodes without a
+concept ID omit \verb{@id} and store \code{conceptId} as \code{null}. The \verb{@context} URL is
+documentary and bundled in \code{inst/jsonld/context-v1.json}; it need not resolve
+at version 0.1.0.
 
 \code{PhenotypeLibrary} bindings in reference mode emit only \code{phenotypeId} +
 \code{commitHash} + \code{repo}. Resolved \code{PhenotypeLibrary}, \code{atlasJson}, and \code{capr}
@@ -26,13 +28,15 @@ bindings embed \code{json} + \code{sha256}.
 }
 \examples{
 \dontrun{
-exportOmopCausalGraph <- emptyOmopCausalGraph("Study")
+omopCausalGraph <- emptyOmopCausalGraph("Study")
 exportOmopCausalGraph(omopCausalGraph, "study.json")
 }
 
 }
 \seealso{
 Other serialization:
+\code{\link[=exportGraphBundle]{exportGraphBundle()}},
+\code{\link[=importGraphBundle]{importGraphBundle()}},
 \code{\link[=importOmopCausalGraph]{importOmopCausalGraph()}}
 }
 \concept{serialization}

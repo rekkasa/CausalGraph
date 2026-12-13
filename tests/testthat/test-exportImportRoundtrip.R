@@ -1,3 +1,20 @@
+test_that("export/import round-trip preserves nodes without concept IDs", {
+  dag <- emptyOmopCausalGraph("Unanchored study")
+  dag <- addNode(dag, "Construct without concept")
+  dag <- addNode(dag, "Anchored construct", 123L, "Condition")
+  dag <- addCausal(dag, "Anchored construct", "Construct without concept")
+
+  path <- withr::local_tempfile(fileext = ".json")
+  exportOmopCausalGraph(dag, path)
+  lockfileText <- paste(readLines(path, warn = FALSE), collapse = "\n")
+  expect_false(grepl("terms/NA", lockfileText, fixed = TRUE))
+
+  restored <- importOmopCausalGraph(path)
+  expect_true(is.na(restored$constructs()$conceptId[1]))
+  expect_equal(restored$constructs()$conceptId[2], 123L)
+  expect_equal(nrow(restored$edges()), 1L)
+})
+
 test_that("export/import round-trip preserves structure and SHA-256", {
   dag <- makeTestOmopCausalGraph()
   json <- '{"ConceptSets":[],"PrimaryCriteria":{"CriteriaList":[]}}'

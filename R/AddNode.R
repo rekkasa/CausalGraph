@@ -1,13 +1,16 @@
 #' Add a construct node to an OmopCausalGraph
 #'
 #' @description
-#' Adds a single construct node anchored to an OMOP Standard Concept ID.
-#' The `domain` is validated against the bundled `omop_domains` internal vector;
-#' pass `NA` to leave it unspecified.
+#' Adds a single construct node. An OMOP Standard Concept ID is optional: pass
+#' a positive integer to anchor the construct, or omit `conceptId` (or pass
+#' `NA`) when the construct has no verified concept yet. The `domain` is
+#' validated against the bundled `omop_domains` internal vector; pass `NA` to
+#' leave it unspecified.
 #'
 #' @param omopCausalGraph An `OmopCausalGraph` object.
 #' @param name Node name (character scalar, must be unique within the DAG).
-#' @param conceptId OMOP Standard Concept ID (positive integer or coercible).
+#' @param conceptId Optional OMOP Standard Concept ID (positive integer or
+#'   coercible). Defaults to `NA_integer_`.
 #' @param domain OMOP domain string or `NA`. Must be a member of the internal
 #'   `omop_domains` vector if supplied.
 #'
@@ -15,20 +18,28 @@
 #'
 #' @examples
 #' omopCausalGraph <- emptyOmopCausalGraph("Example")
-#' omopCausalGraph <- addNode(omopCausalGraph, "Hypertension", conceptId = 320128L, domain = "Condition")
+#' omopCausalGraph <- addNode(
+#'   omopCausalGraph,
+#'   "Hypertension",
+#'   conceptId = 320128L,
+#'   domain = "Condition"
+#' )
+#' omopCausalGraph <- addNode(omopCausalGraph, "Unanchored")
 #'
 #' @family construction
 #' @export
-addNode <- function(omopCausalGraph, name, conceptId, domain = NA_character_) {
+addNode <- function(omopCausalGraph, name, conceptId = NA_integer_,
+                    domain = NA_character_) {
   if (!inherits(omopCausalGraph, "OmopCausalGraph")) {
     stop("'omopCausalGraph' must be an OmopCausalGraph object.", call. = FALSE)
   }
   if (!is.character(name) || length(name) != 1L || nchar(trimws(name)) == 0L) {
     stop("'name' must be a single non-empty character string.", call. = FALSE)
   }
-  conceptId <- suppressWarnings(as.integer(conceptId))
-  if (length(conceptId) != 1L || is.na(conceptId) || conceptId <= 0L) {
-    stop("'conceptId' must be a single positive integer.", call. = FALSE)
+  if (missing(conceptId) || is.null(conceptId) || length(conceptId) == 0L) {
+    conceptId <- NA_integer_
+  } else {
+    conceptId <- .coerceConceptId(conceptId)
   }
   if (!is.na(domain)) {
     if (!domain %in% omop_domains) {

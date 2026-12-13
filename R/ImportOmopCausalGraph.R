@@ -55,9 +55,17 @@ importOmopCausalGraph <- function(path) {
   )
 
   for (constructNode in doc$constructs) {
+    conceptId <- constructNode$conceptId
+    if (is.null(conceptId) ||
+        (length(conceptId) == 1L &&
+         identical(as.character(conceptId), "NA"))) {
+      conceptId <- NA_integer_
+    } else {
+      conceptId <- suppressWarnings(as.integer(conceptId))
+    }
     omopCausalGraph$addNodeImpl(
       name      = constructNode$name,
-      conceptId = as.integer(constructNode$conceptId),
+      conceptId = conceptId,
       domain    = constructNode$domain %||% NA_character_
     )
   }

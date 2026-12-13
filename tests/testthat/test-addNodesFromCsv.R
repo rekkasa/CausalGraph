@@ -6,11 +6,33 @@ test_that("addNodesFromCsv happy path", {
   expect_equal(nrow(omopCausalGraph$constructs()), 2L)
 })
 
-test_that("addNodesFromCsv errors on missing required columns", {
+test_that("addNodesFromCsv requires only the name column", {
   omopCausalGraph <- emptyOmopCausalGraph("Test")
   csv <- withr::local_tempfile(fileext = ".csv")
   writeLines(c("name,domain", "Cond,Condition"), csv)
-  expect_error(addNodesFromCsv(omopCausalGraph, csv), "conceptId")
+  omopCausalGraph <- addNodesFromCsv(omopCausalGraph, csv)
+  expect_equal(nrow(omopCausalGraph$constructs()), 1L)
+  expect_true(is.na(omopCausalGraph$constructs()$conceptId))
+})
+
+test_that("addNodesFromCsv treats blank conceptId values as NA", {
+  omopCausalGraph <- emptyOmopCausalGraph("Test")
+  csv <- withr::local_tempfile(fileext = ".csv")
+  writeLines(
+    c("name,conceptId,domain", "Anchored,100,Condition", "Blank,,Drug"),
+    csv
+  )
+  omopCausalGraph <- addNodesFromCsv(omopCausalGraph, csv)
+  conceptIds <- omopCausalGraph$constructs()$conceptId
+  expect_equal(conceptIds[1], 100L)
+  expect_true(is.na(conceptIds[2]))
+})
+
+test_that("addNodesFromCsv errors on missing name column", {
+  omopCausalGraph <- emptyOmopCausalGraph("Test")
+  csv <- withr::local_tempfile(fileext = ".csv")
+  writeLines(c("conceptId,domain", "100,Condition"), csv)
+  expect_error(addNodesFromCsv(omopCausalGraph, csv), "name")
 })
 
 test_that("addNodesFromCsv all-or-nothing: rolls back on bad row", {

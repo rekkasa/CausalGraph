@@ -12,6 +12,14 @@ test_that("addNode accepts NA domain", {
   expect_no_error(addNode(omopCausalGraph, "X", 1L))
 })
 
+test_that("addNode accepts a missing conceptId", {
+  omopCausalGraph <- emptyOmopCausalGraph("Test")
+  omopCausalGraph <- addNode(omopCausalGraph, "X")
+  expect_true(is.na(omopCausalGraph$constructs()$conceptId))
+  omopCausalGraph <- addNode(omopCausalGraph, "Y", conceptId = NA_integer_)
+  expect_true(is.na(omopCausalGraph$constructs()$conceptId[2]))
+})
+
 test_that("addNode errors on duplicate node name", {
   omopCausalGraph <- emptyOmopCausalGraph("Test")
   omopCausalGraph <- addNode(omopCausalGraph, "X", 1L)
