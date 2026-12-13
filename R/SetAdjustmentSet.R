@@ -3,36 +3,36 @@
 #' @description
 #' Recomputes the available minimal adjustment sets for the given pair and
 #' records the analyst's choice by index. Must be called for every
-#' exposure-outcome pair before `executeOmopCausalGraphPhenotypes()`.
+#' exposure-outcome pair before `executeCausalGraphPhenotypes()`.
 #'
-#' @param omopCausalGraph An `OmopCausalGraph` object.
+#' @param causalGraph A `CausalGraph` object.
 #' @param exposure Name of the exposure node.
 #' @param outcome Name of the outcome node.
 #' @param index Integer index into the list returned by
 #'   `getMinimalAdjustmentSet()` for this pair. Use `0L` to record an empty
 #'   set (valid when exposure and outcome are d-separated).
 #'
-#' @return `omopCausalGraph`, invisibly.
+#' @return `causalGraph`, invisibly.
 #'
 #' @examples
-#' omopCausalGraph <- emptyOmopCausalGraph("Example")
-#' omopCausalGraph <- addNode(omopCausalGraph, "Confounder", 1L, "Condition")
-#' omopCausalGraph <- addNode(omopCausalGraph, "Exposure",   2L, "Drug")
-#' omopCausalGraph <- addNode(omopCausalGraph, "Outcome",    3L, "Condition")
-#' omopCausalGraph <- addCausal(omopCausalGraph, "Confounder", c("Exposure", "Outcome"))
-#' omopCausalGraph <- addCausal(omopCausalGraph, "Exposure",  "Outcome")
-#' omopCausalGraph <- setExposure(omopCausalGraph, "Exposure")
-#' omopCausalGraph <- setOutcome(omopCausalGraph,  "Outcome")
-#' omopCausalGraph <- setAdjustmentSet(omopCausalGraph, "Exposure", "Outcome", index = 1L)
+#' causalGraph <- emptyCausalGraph("Example")
+#' causalGraph <- addNode(causalGraph, "Confounder", 1L, "Condition")
+#' causalGraph <- addNode(causalGraph, "Exposure",   2L, "Drug")
+#' causalGraph <- addNode(causalGraph, "Outcome",    3L, "Condition")
+#' causalGraph <- addCausal(causalGraph, "Confounder", c("Exposure", "Outcome"))
+#' causalGraph <- addCausal(causalGraph, "Exposure",  "Outcome")
+#' causalGraph <- setExposure(causalGraph, "Exposure")
+#' causalGraph <- setOutcome(causalGraph,  "Outcome")
+#' causalGraph <- setAdjustmentSet(causalGraph, "Exposure", "Outcome", index = 1L)
 #'
 #' @family analytics
 #' @export
-setAdjustmentSet <- function(omopCausalGraph, exposure, outcome, index) {
-  if (!inherits(omopCausalGraph, "OmopCausalGraph")) {
-    stop("'omopCausalGraph' must be an OmopCausalGraph object.", call. = FALSE)
+setAdjustmentSet <- function(causalGraph, exposure, outcome, index) {
+  if (!inherits(causalGraph, "CausalGraph")) {
+    stop("'causalGraph' must be a CausalGraph object.", call. = FALSE)
   }
 
-  roles     <- omopCausalGraph$roles()
+  roles     <- causalGraph$roles()
   exposures <- roles$node[roles$role == "exposure"]
   outcomes  <- roles$node[roles$role == "outcome"]
 
@@ -46,11 +46,11 @@ setAdjustmentSet <- function(omopCausalGraph, exposure, outcome, index) {
   index <- as.integer(index)
 
   availableSets <- tryCatch(
-    as.list(dagitty::adjustmentSets(omopCausalGraph$dagittyGraph(),
+    as.list(dagitty::adjustmentSets(causalGraph$dagittyGraph(),
                                     exposure = exposure,
                                     outcome  = outcome,
                                     type     = "minimal")),
-    error = function(omopCausalGraphError) list()
+    error = function(causalGraphError) list()
   )
 
   if (index == 0L) {
@@ -72,6 +72,6 @@ setAdjustmentSet <- function(omopCausalGraph, exposure, outcome, index) {
   }
 
   key <- paste0(exposure, "__", outcome)
-  omopCausalGraph$setAdjustmentSetImpl(key, index, chosenNodes)
-  invisible(omopCausalGraph)
+  causalGraph$setAdjustmentSetImpl(key, index, chosenNodes)
+  invisible(causalGraph)
 }

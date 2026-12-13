@@ -1,51 +1,51 @@
-test_that("validateOmopCausalGraph passes for complete fixture with bindings and adjustment set", {
-  omopCausalGraph <- makeTestOmopCausalGraph()
+test_that("validateCausalGraph passes for complete fixture with bindings and adjustment set", {
+  causalGraph <- makeTestCausalGraph()
   json <- '{"ConceptSets":[]}'
-  omopCausalGraph <- bindPhenotype(omopCausalGraph, "Exposure",   type = "atlasJson", definition = json)
-  omopCausalGraph <- bindPhenotype(omopCausalGraph, "Outcome",    type = "atlasJson", definition = json)
-  omopCausalGraph <- bindPhenotype(omopCausalGraph, "Confounder", type = "atlasJson", definition = json)
-  omopCausalGraph <- setAdjustmentSet(omopCausalGraph, "Exposure", "Outcome", index = 1L)
-  result <- validateOmopCausalGraph(omopCausalGraph)
+  causalGraph <- bindPhenotype(causalGraph, "Exposure",   type = "atlasJson", definition = json)
+  causalGraph <- bindPhenotype(causalGraph, "Outcome",    type = "atlasJson", definition = json)
+  causalGraph <- bindPhenotype(causalGraph, "Confounder", type = "atlasJson", definition = json)
+  causalGraph <- setAdjustmentSet(causalGraph, "Exposure", "Outcome", index = 1L)
+  result <- validateCausalGraph(causalGraph)
   expect_true(result$checks$has_exposure$pass)
   expect_true(result$checks$has_outcome$pass)
 })
 
 test_that("validateDag fails when no exposure", {
-  omopCausalGraph <- emptyOmopCausalGraph("Test")
-  omopCausalGraph <- addNode(omopCausalGraph, "Outcome", 1L)
-  omopCausalGraph <- setOutcome(omopCausalGraph, "Outcome")
-  result <- validateOmopCausalGraph(omopCausalGraph)
+  causalGraph <- emptyCausalGraph("Test")
+  causalGraph <- addNode(causalGraph, "Outcome", 1L)
+  causalGraph <- setOutcome(causalGraph, "Outcome")
+  result <- validateCausalGraph(causalGraph)
   expect_false(result$checks$has_exposure$pass)
   expect_false(result$overall)
 })
 
-test_that("validateOmopCausalGraph fails when no outcome", {
-  omopCausalGraph <- emptyOmopCausalGraph("Test")
-  omopCausalGraph <- addNode(omopCausalGraph, "Exposure", 1L)
-  omopCausalGraph <- setExposure(omopCausalGraph, "Exposure")
-  result <- validateOmopCausalGraph(omopCausalGraph)
+test_that("validateCausalGraph fails when no outcome", {
+  causalGraph <- emptyCausalGraph("Test")
+  causalGraph <- addNode(causalGraph, "Exposure", 1L)
+  causalGraph <- setExposure(causalGraph, "Exposure")
+  result <- validateCausalGraph(causalGraph)
   expect_false(result$checks$has_outcome$pass)
   expect_false(result$overall)
 })
 
-test_that("validateOmopCausalGraph fails when adjustment set not recorded", {
-  omopCausalGraph <- makeTestOmopCausalGraph()
-  result <- validateOmopCausalGraph(omopCausalGraph)
+test_that("validateCausalGraph fails when adjustment set not recorded", {
+  causalGraph <- makeTestCausalGraph()
+  result <- validateCausalGraph(causalGraph)
   expect_false(result$checks$adjustment_sets_recorded$pass)
 })
 
-test_that("validateOmopCausalGraph flags an adjusted collider", {
-  omopCausalGraph <- emptyOmopCausalGraph("ColliderTest")
-  omopCausalGraph <- addNode(omopCausalGraph, "Exposure", 1L)
-  omopCausalGraph <- addNode(omopCausalGraph, "Outcome",  2L)
-  omopCausalGraph <- addNode(omopCausalGraph, "Collider", 3L)
-  omopCausalGraph <- addCausal(omopCausalGraph, "Exposure", "Collider")
-  omopCausalGraph <- addCausal(omopCausalGraph, "Outcome",  "Collider")
-  omopCausalGraph <- setExposure(omopCausalGraph, "Exposure")
-  omopCausalGraph <- setOutcome(omopCausalGraph,  "Outcome")
-  omopCausalGraph <- setAdjusted(omopCausalGraph, "Collider")
+test_that("validateCausalGraph flags an adjusted collider", {
+  causalGraph <- emptyCausalGraph("ColliderTest")
+  causalGraph <- addNode(causalGraph, "Exposure", 1L)
+  causalGraph <- addNode(causalGraph, "Outcome",  2L)
+  causalGraph <- addNode(causalGraph, "Collider", 3L)
+  causalGraph <- addCausal(causalGraph, "Exposure", "Collider")
+  causalGraph <- addCausal(causalGraph, "Outcome",  "Collider")
+  causalGraph <- setExposure(causalGraph, "Exposure")
+  causalGraph <- setOutcome(causalGraph,  "Outcome")
+  causalGraph <- setAdjusted(causalGraph, "Collider")
 
-  result <- validateOmopCausalGraph(omopCausalGraph)
+  result <- validateCausalGraph(causalGraph)
   expect_false(result$checks$no_adjusted_collider$pass)
   expect_match(result$checks$no_adjusted_collider$message, "Collider")
 })

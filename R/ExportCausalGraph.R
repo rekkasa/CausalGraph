@@ -1,4 +1,4 @@
-#' Export an OmopCausalGraph to a JSON-LD file
+#' Export a CausalGraph to a JSON-LD file
 #'
 #' @description
 #' Serializes the DAG to a JSON-LD lockfile. When a node has a known OMOP
@@ -12,30 +12,30 @@
 #' `commitHash` + `repo`. Resolved `PhenotypeLibrary`, `atlasJson`, and `capr`
 #' bindings embed `json` + `sha256`.
 #'
-#' @param omopCausalGraph An `OmopCausalGraph` object.
+#' @param causalGraph A `CausalGraph` object.
 #' @param path Output file path.
 #'
 #' @return `path`, invisibly.
 #'
 #' @examples
 #' \dontrun{
-#' omopCausalGraph <- emptyOmopCausalGraph("Study")
-#' exportOmopCausalGraph(omopCausalGraph, "study.json")
+#' causalGraph <- emptyCausalGraph("Study")
+#' exportCausalGraph(causalGraph, "study.json")
 #' }
 #'
 #' @family serialization
 #' @export
-exportOmopCausalGraph <- function(omopCausalGraph, path) {
-  if (!inherits(omopCausalGraph, "OmopCausalGraph")) {
-    stop("'omopCausalGraph' must be an OmopCausalGraph object.", call. = FALSE)
+exportCausalGraph <- function(causalGraph, path) {
+  if (!inherits(causalGraph, "CausalGraph")) {
+    stop("'causalGraph' must be a CausalGraph object.", call. = FALSE)
   }
 
-  studyMeta  <- omopCausalGraph$metadata()
-  constructs <- omopCausalGraph$constructs()
-  edges      <- omopCausalGraph$edges()
-  roles      <- omopCausalGraph$roles()
-  bindings   <- omopCausalGraph$bindings()
-  adjSets    <- omopCausalGraph$adjustmentSets()
+  studyMeta  <- causalGraph$metadata()
+  constructs <- causalGraph$constructs()
+  edges      <- causalGraph$edges()
+  roles      <- causalGraph$roles()
+  bindings   <- causalGraph$bindings()
+  adjSets    <- causalGraph$adjustmentSets()
 
   constructsLd <- lapply(seq_len(nrow(constructs)), function(i) {
     constructRecord <- list(
@@ -102,11 +102,11 @@ exportOmopCausalGraph <- function(omopCausalGraph, path) {
     )
   })
 
-  pkgVersion <- as.character(utils::packageVersion("OmopCausalGraph"))
+  pkgVersion <- as.character(utils::packageVersion("CausalGraph"))
 
   doc <- list(
-    `@context` = "https://omopcausalgraph.org/context/v1",
-    `@type`    = "OmopCausalGraph",
+    `@context` = "https://causalgraph.org/context/v1",
+    `@type`    = "CausalGraph",
     version    = pkgVersion,
     metadata   = studyMeta,
     constructs = constructsLd,

@@ -1,5 +1,5 @@
 ---
-title: "OmopCausalGraph: functionality and scope"
+title: "CausalGraph: functionality and scope"
 format:
   html:
     toc: true
@@ -14,7 +14,7 @@ knitr:
 
 # Start here
 
-OmopCausalGraph brings a study's causal assumptions and its OMOP Common Data
+CausalGraph brings a study's causal assumptions and its OMOP Common Data
 Model (CDM) phenotype definitions together in one R object. An analyst can
 build a directed acyclic graph (DAG), associate its constructs with OMOP
 concept identifiers, mark causal roles, explore adjustment sets, and attach
@@ -30,7 +30,7 @@ bundled list; it does not query Athena or verify that the identifier is a
 standard concept in that domain. Estimating treatment effects and fitting
 statistical models are outside the package's current functionality.
 
-The central `OmopCausalGraph` is an R6 object: it holds study metadata, a
+The central `CausalGraph` is an R6 object: it holds study metadata, a
 construct dictionary, edges and evidence notes, roles, phenotype bindings,
 chosen adjustment sets, and a derived `dagitty` graph. R6 objects are mutable:
 assigning `other <- graph` creates another reference to the same object. Use
@@ -41,14 +41,14 @@ Portable graph bundles are a second, separate serialization format.
 `exportGraphBundle()` writes one CausalJSON 0.2 DAG plus `phenotypes.json` and
 `package-state.json`; `importGraphBundle()` validates and reconstructs a graph
 from those three files. The package also retains the older single-file JSON-LD
-lockfile API (`exportOmopCausalGraph()` and `importOmopCausalGraph()`); the
+lockfile API (`exportCausalGraph()` and `importCausalGraph()`); the
 bundle format is separate from that lockfile.
 
 # How it works
 
-Start with `emptyOmopCausalGraph()` or convert a `dagitty` graph with
+Start with `emptyCausalGraph()` or convert a `dagitty` graph with
 `fromDagitty()`. `addNode()` and `addCausal()` maintain the construct and edge
-tables in an `OmopCausalGraph` R6 object; each mutation rebuilds its derived
+tables in a `CausalGraph` R6 object; each mutation rebuilds its derived
 `dagitty` graph. Nodes may have no OMOP concept ID, or one optional positive
 ID and a domain from the bundled list. CSV helpers validate batches before
 insertion. Assign exposure, outcome, and other roles; use `dagitty` to inspect
@@ -58,7 +58,7 @@ exposure–outcome pair.
 Bind ATLAS JSON, Capr cohorts, PhenotypeLibrary references, or supported
 demographic columns to graph nodes. Bindings can have named alternatives and
 one active alias. Validation checks graph bookkeeping and required bindings;
-it does not establish clinical validity. `executeOmopCausalGraphPhenotypes()`
+it does not establish clinical validity. `executeCausalGraphPhenotypes()`
 uses the recorded choices and executable active bindings to generate required
 cohorts in a target CDM. This last workflow needs database infrastructure and
 optional dependencies.
@@ -73,7 +73,7 @@ not arbitrary CausalJSON documents.
 
 The tables below inventory package-defined objects, not dependency functions.
 Paths are relative to the package root. The R6 implementation is in
-`R/OmopCausalGraph.R`; its methods are public on the object, while `*Impl`
+`R/CausalGraph.R`; its methods are public on the object, while `*Impl`
 methods are implementation hooks that bypass checks performed by the exported
 functions.
 
@@ -81,8 +81,8 @@ functions.
 
 | Object | Objective | Inputs | Output | Defined in |
 |---|---|---|---|---|
-| `OmopCausalGraph` | R6 class and generator for a study graph. | `$new(name, version, description, author, orcid)` | Mutable `OmopCausalGraph` instance. | `R/OmopCausalGraph.R` |
-| `emptyOmopCausalGraph()` | Create an empty study graph. | Name; optional version, description, author, ORCID. | New graph. | `R/EmptyOmopCausalGraph.R` |
+| `CausalGraph` | R6 class and generator for a study graph. | `$new(name, version, description, author, orcid)` | Mutable `CausalGraph` instance. | `R/CausalGraph.R` |
+| `emptyCausalGraph()` | Create an empty study graph. | Name; optional version, description, author, ORCID. | New graph. | `R/EmptyCausalGraph.R` |
 | `fromDagitty()` | Convert a dagitty object or DSL string to a graph. | Dagitty object or string and study metadata. | Graph with directed edges and roles; OMOP fields are `NA`. | `R/FromDagitty.R` |
 | `addNode()` | Add one named construct; the OMOP concept anchor is optional. | Graph, unique name, optional positive concept ID, optional domain. | Graph. | `R/AddNode.R` |
 | `addNodesFromCsv()` | Add constructs from a CSV after pre-validation. | Graph and CSV path; required column `name`, optional `conceptId` and `domain`. | Graph. | `R/AddNodesFromCsv.R` |
@@ -96,43 +96,43 @@ functions.
 | `getMinimalAdjustmentSet()` | Ask `dagitty` for minimal sets for every exposure–outcome pair. | Graph with roles. | Named list of class `omop_adjustment_sets`; one list of candidate vectors per pair. | `R/GetMinimalAdjustmentSet.R` |
 | `setAdjustmentSet()` | Record a candidate adjustment set for one pair. | Graph, exposure, outcome, candidate index. | Graph. | `R/SetAdjustmentSet.R` |
 | `checkSelectionBias()` | List paths containing each selected node for each exposure–outcome pair. | Graph with exposure, outcome and selected roles. | Data frame: `selected_node`, `exposure`, `outcome`, `opened_backdoor_path`. | `R/CheckSelectionBias.R` |
-| `validateOmopCausalGraph()` | Check roles, recorded sets, required bindings, and potential adjusted colliders. | Graph. | List with `overall` and named `checks`, each with `pass` and `message`. | `R/ValidateOmopCausalGraph.R` |
+| `validateCausalGraph()` | Check roles, recorded sets, required bindings, and potential adjusted colliders. | Graph. | List with `overall` and named `checks`, each with `pass` and `message`. | `R/ValidateCausalGraph.R` |
 | `bindPhenotype()` | Register an executable or demographic binding. | Graph, node, type, type-specific definition, optional alias and `bundle`. | Graph. | `R/BindPhenotype.R` |
 | `setActiveBinding()` | Choose which registered binding is active. | Graph, node, existing alias. | Graph. | `R/SetActiveBinding.R` |
 | `resolvePhenotypes()` | Fetch and embed unresolved PhenotypeLibrary alternatives. | Graph; network access to the recorded GitHub commit. | Graph, with resolved JSON and SHA-256; aggregates fetch errors. | `R/ResolvePhenotypes.R` |
-| `plotOmopCausalGraph()` | Draw a role-coloured hierarchical DAG. | Graph; optional `nodeColors`, `nodeSize`, `labelSize`, `edgeColor`. | A `ggplot` object. | `R/PlotOmopCausalGraph.R` |
-| `executeOmopCausalGraphPhenotypes()` | Generate cohorts for required nodes in a CDM. | Graph, `connectionDetails`, CDM and results schemas, cohort table, optional `allowIncomplete`. | Data frame: `node`, `cohortId`, `binding_type`, `row_count`; also writes database cohort tables. | `R/ExecuteDagPhenotypes.R` |
-| `exportOmopCausalGraph()` | Write a JSON-LD study lockfile. | Graph and output path. | Path invisibly; writes a file. | `R/ExportOmopCausalGraph.R` |
+| `plotCausalGraph()` | Draw a role-coloured hierarchical DAG. | Graph; optional `nodeColors`, `nodeSize`, `labelSize`, `edgeColor`. | A `ggplot` object. | `R/PlotCausalGraph.R` |
+| `executeCausalGraphPhenotypes()` | Generate cohorts for required nodes in a CDM. | Graph, `connectionDetails`, CDM and results schemas, cohort table, optional `allowIncomplete`. | Data frame: `node`, `cohortId`, `binding_type`, `row_count`; also writes database cohort tables. | `R/ExecuteDagPhenotypes.R` |
+| `exportCausalGraph()` | Write a JSON-LD study lockfile. | Graph and output path. | Path invisibly; writes a file. | `R/ExportCausalGraph.R` |
 | `exportGraphBundle()` | Write a validated three-file portable bundle. | Graph, existing destination, safe slug, optional description and structured authors, required SPDX licence. | Bundle directory invisibly; writes three files. | `R/ExportGraphBundle.R` |
-| `importOmopCausalGraph()` | Reconstruct a graph from a lockfile. | JSON-LD file path. | New graph. | `R/ImportOmopCausalGraph.R` |
+| `importCausalGraph()` | Reconstruct a graph from a lockfile. | JSON-LD file path. | New graph. | `R/ImportCausalGraph.R` |
 | `importGraphBundle()` | Validate and reconstruct a graph from a portable bundle. | Bundle directory. | New graph. | `R/ImportGraphBundle.R` |
 
 ## R6 methods and result class
 
-All methods belong to `OmopCausalGraph` and are defined in
-`R/OmopCausalGraph.R`, except the S3 print method.
+All methods belong to `CausalGraph` and are defined in
+`R/CausalGraph.R`, except the S3 print method.
 
 | Object | Objective | Inputs | Output | Defined in |
 |---|---|---|---|---|
-| `$initialize()` / `$new()` | Initialize graph and study metadata. | Name and optional version, description, author, ORCID. | New graph via `$new()`. | `R/OmopCausalGraph.R` |
-| `$print()` | Print a compact graph summary. | None. | Graph invisibly; prints counts, roles and binding summary. | `R/OmopCausalGraph.R` |
-| `$dagittyGraph()` | Inspect the derived graph. | None. | `dagitty` object. | `R/OmopCausalGraph.R` |
-| `$constructs()` | Inspect construct names and OMOP fields. | None. | Data frame: `name`, `conceptId`, `domain`. | `R/OmopCausalGraph.R` |
-| `$edges()` | Inspect edges and evidence. | None. | Data frame: `cause`, `effect`, `evidence`. | `R/OmopCausalGraph.R` |
-| `$roles()` | Inspect assigned roles. | None. | Data frame: `node`, `role`. | `R/OmopCausalGraph.R` |
-| `$bindings()` | Inspect active aliases and alternatives. | None. | Named list of node bindings. | `R/OmopCausalGraph.R` |
-| `$metadata()` | Inspect study metadata. | None. | List including name, version, creation time, author and ORCID. | `R/OmopCausalGraph.R` |
-| `$adjustmentSets()` | Inspect recorded choices. | None. | Named list keyed by `exposure__outcome`, with index and nodes. | `R/OmopCausalGraph.R` |
-| `$nodeIds()` | Inspect local CausalJSON node IDs. | None. | Named character vector: node names to stable ID tokens. | `R/OmopCausalGraph.R` |
-| `$addNodeImpl()` | Insert a construct and rebuild the `dagitty` graph. | Name, optional concept ID, domain. | Graph invisibly. | `R/OmopCausalGraph.R` |
-| `$addEdgeImpl()` | Insert an edge and rebuild the graph. | Cause, effect, evidence. | Graph invisibly. | `R/OmopCausalGraph.R` |
-| `$setRoleImpl()` | Insert a role and rebuild the graph. | Node and role. | Graph invisibly. | `R/OmopCausalGraph.R` |
-| `$bindPhenotypeImpl()` | Store an alternative binding. | Node, alias, binding-data list. | Graph invisibly. | `R/OmopCausalGraph.R` |
-| `$setActiveBindingImpl()` | Change the active alias. | Node and alias. | Graph invisibly. | `R/OmopCausalGraph.R` |
-| `$setAdjustmentSetImpl()` | Store a chosen set. | Pair key, index, node vector. | Graph invisibly. | `R/OmopCausalGraph.R` |
-| `$setNodeIdsImpl()` | Restore a complete bundle node ID map after import. | Named character vector with one ID per construct. | Graph invisibly. | `R/OmopCausalGraph.R` |
-| `$restoreMetadataImpl()` | Restore study metadata, including original creation time. | Named metadata list. | Graph invisibly. | `R/OmopCausalGraph.R` |
-| `$clone()` | Copy an R6 object. | Optional `deep` flag. | New graph object. | Generated by R6 for `R/OmopCausalGraph.R` |
+| `$initialize()` / `$new()` | Initialize graph and study metadata. | Name and optional version, description, author, ORCID. | New graph via `$new()`. | `R/CausalGraph.R` |
+| `$print()` | Print a compact graph summary. | None. | Graph invisibly; prints counts, roles and binding summary. | `R/CausalGraph.R` |
+| `$dagittyGraph()` | Inspect the derived graph. | None. | `dagitty` object. | `R/CausalGraph.R` |
+| `$constructs()` | Inspect construct names and OMOP fields. | None. | Data frame: `name`, `conceptId`, `domain`. | `R/CausalGraph.R` |
+| `$edges()` | Inspect edges and evidence. | None. | Data frame: `cause`, `effect`, `evidence`. | `R/CausalGraph.R` |
+| `$roles()` | Inspect assigned roles. | None. | Data frame: `node`, `role`. | `R/CausalGraph.R` |
+| `$bindings()` | Inspect active aliases and alternatives. | None. | Named list of node bindings. | `R/CausalGraph.R` |
+| `$metadata()` | Inspect study metadata. | None. | List including name, version, creation time, author and ORCID. | `R/CausalGraph.R` |
+| `$adjustmentSets()` | Inspect recorded choices. | None. | Named list keyed by `exposure__outcome`, with index and nodes. | `R/CausalGraph.R` |
+| `$nodeIds()` | Inspect local CausalJSON node IDs. | None. | Named character vector: node names to stable ID tokens. | `R/CausalGraph.R` |
+| `$addNodeImpl()` | Insert a construct and rebuild the `dagitty` graph. | Name, optional concept ID, domain. | Graph invisibly. | `R/CausalGraph.R` |
+| `$addEdgeImpl()` | Insert an edge and rebuild the graph. | Cause, effect, evidence. | Graph invisibly. | `R/CausalGraph.R` |
+| `$setRoleImpl()` | Insert a role and rebuild the graph. | Node and role. | Graph invisibly. | `R/CausalGraph.R` |
+| `$bindPhenotypeImpl()` | Store an alternative binding. | Node, alias, binding-data list. | Graph invisibly. | `R/CausalGraph.R` |
+| `$setActiveBindingImpl()` | Change the active alias. | Node and alias. | Graph invisibly. | `R/CausalGraph.R` |
+| `$setAdjustmentSetImpl()` | Store a chosen set. | Pair key, index, node vector. | Graph invisibly. | `R/CausalGraph.R` |
+| `$setNodeIdsImpl()` | Restore a complete bundle node ID map after import. | Named character vector with one ID per construct. | Graph invisibly. | `R/CausalGraph.R` |
+| `$restoreMetadataImpl()` | Restore study metadata, including original creation time. | Named metadata list. | Graph invisibly. | `R/CausalGraph.R` |
+| `$clone()` | Copy an R6 object. | Optional `deep` flag. | New graph object. | Generated by R6 for `R/CausalGraph.R` |
 | `omop_adjustment_sets` / `print.omop_adjustment_sets()` | Represent and print candidate sets by pair. | Result from `getMinimalAdjustmentSet()`; print also accepts `...`. | Named list; print returns it invisibly. | `R/GetMinimalAdjustmentSet.R` |
 
 ## Unexported functions and data
@@ -152,8 +152,8 @@ internal and may change without notice.
 | `.demographicsColumns` | Supply supported OMOP `PERSON` columns. | None; internal constant. | Character vector. | `R/BindPhenotype.R` |
 | `detectCycle()` | Detect a cycle introduced by a proposed edge. | Edge data frame, new cause and effect. | Cycle path vector or `NULL`. | `R/Utils.R` |
 | `rebuildDagitty()` | Rebuild the derived DAG from stored tables. | Constructs, edges and roles data frames. | `dagitty` object. | `R/Utils.R` |
-| `buildSugiyamaLayout()` | Calculate a left-to-right graph layout. | Graph. | `ggraph` layout data. | `R/PlotOmopCausalGraph.R` |
-| `%||%` | Substitute a fallback for `NULL` or scalar `NA`. | Value and fallback. | Chosen value. | `R/ImportOmopCausalGraph.R` |
+| `buildSugiyamaLayout()` | Calculate a left-to-right graph layout. | Graph. | `ggraph` layout data. | `R/PlotCausalGraph.R` |
+| `%||%` | Substitute a fallback for `NULL` or scalar `NA`. | Value and fallback. | Chosen value. | `R/ImportCausalGraph.R` |
 | `.makeNodeId()` | Derive a deterministic CausalJSON-safe node ID from a label. | Node name. | `n_` plus a truncated SHA-256 token. | `R/GraphBundleFormat.R` |
 | `.bundleNodeIdMap()` | Complete and persist a graph's node ID map. | Graph. | Named character vector. | `R/GraphBundleFormat.R` |
 | `.formatBundleTime()` / `.parseBundleTime()` | Convert bundle creation timestamps. | `POSIXct` / ISO 8601 string. | ISO 8601 string / `POSIXct`. | `R/GraphBundleFormat.R` |
@@ -194,25 +194,22 @@ real phenotype are marked and are not executed during rendering.
 
 | Capability and entry points | Example |
 |---|---|
-| Construct, mutate, and inspect a graph: `emptyOmopCausalGraph()`, `addNode()`, `addCausal()`, role setters | [Build a graph and inspect it](#build-a-graph-and-inspect-it) |
+| Construct, mutate, and inspect a graph: `emptyCausalGraph()`, `addNode()`, `addCausal()`, role setters | [Build a graph and inspect it](#build-a-graph-and-inspect-it) |
 | Find and record adjustment sets; inspect selected-node paths: `getMinimalAdjustmentSet()`, `setAdjustmentSet()`, `checkSelectionBias()` | [Candidate adjustment sets and selection checks](#candidate-adjustment-sets-and-selection-checks) |
 | Register phenotype definitions, alternatives, and references: `bindPhenotype()`, `setActiveBinding()`, `resolvePhenotypes()` | [Attach and select phenotype definitions](#attach-and-select-phenotype-definitions) |
-| Validate and visualize a graph: `validateOmopCausalGraph()`, `plotOmopCausalGraph()` | [Validate and plot](#validate-and-plot) |
+| Validate and visualize a graph: `validateCausalGraph()`, `plotCausalGraph()` | [Validate and plot](#validate-and-plot) |
 | Import nodes and edges from files: `addNodesFromCsv()`, `addEdgesFromCsv()` | [Create a graph from CSV files](#create-a-graph-from-csv-files) |
 | Convert an existing `dagitty` DAG: `fromDagitty()` | [Import a dagitty graph](#import-a-dagitty-graph) |
 | Export and restore a portable three-file graph bundle: `exportGraphBundle()`, `importGraphBundle()` | [Save and load a portable graph bundle](#save-and-load-a-portable-graph-bundle) |
-| Export and restore the legacy JSON-LD lockfile: `exportOmopCausalGraph()`, `importOmopCausalGraph()` | [Save and reload a legacy lockfile](#save-and-reload-a-legacy-lockfile) |
-| Generate cohorts in a configured CDM: `executeOmopCausalGraphPhenotypes()` | [Generate cohorts in an OMOP CDM](#generate-cohorts-in-an-omop-cdm) (external infrastructure; not rendered) |
+| Export and restore the legacy JSON-LD lockfile: `exportCausalGraph()`, `importCausalGraph()` | [Save and reload a legacy lockfile](#save-and-reload-a-legacy-lockfile) |
+| Generate cohorts in a configured CDM: `executeCausalGraphPhenotypes()` | [Generate cohorts in an OMOP CDM](#generate-cohorts-in-an-omop-cdm) (external infrastructure; not rendered) |
 
 This package's current export/import and validation behavior is also covered
 by `tests/testthat/`; see the inventory below for internal helpers.
 
 ```{r}
 #| label: setup
-if (!requireNamespace("devtools", quietly = TRUE)) {
-  stop("Install the package and its imports, or devtools to render.")
-}
-devtools::load_all(".", export_all = FALSE)
+pkgload::load_all(path = ".", export_all = FALSE)
 ```
 
 ## Build a graph and inspect it
@@ -222,7 +219,7 @@ node is affected by treatment and outcome, while a latent node is included to
 illustrate the unobserved role. Edge evidence is optional free text.
 
 ```{r}
-graph <- emptyOmopCausalGraph(
+graph <- emptyCausalGraph(
 	name = "Illustrative treatment study",
 	version = "0.1.0",
 	description = "A small example of a causal study",
@@ -367,11 +364,11 @@ graph <- bindPhenotype(
 ## Validate and plot
 
 ```{r}
-validation <- validateOmopCausalGraph(graph)
+validation <- validateCausalGraph(graph)
 validation$overall
 validation$checks
 
-plot <- plotOmopCausalGraph(
+plot <- plotCausalGraph(
 	graph, nodeColors = c(exposure = "#1764A0", outcome = "#B22222"),
 	edgeColor = "#444444"
 )
@@ -407,7 +404,7 @@ utils::write.csv(
 	data.frame(cause = "X", effect = "Y", evidence = "Study hypothesis"),
 	file = edgeFile, row.names = FALSE
 )
-csvGraph <- emptyOmopCausalGraph(name = "CSV example")
+csvGraph <- emptyCausalGraph(name = "CSV example")
 csvGraph <- addNodesFromCsv(csvGraph, path = nodeFile)
 csvGraph <- addEdgesFromCsv(csvGraph, path = edgeFile)
 csvGraph$constructs()
@@ -416,8 +413,8 @@ csvGraph$edges()
 
 ## Import a dagitty graph
 
-`fromDagitty()` converts a `dagitty` object or a DSL string into an
-`OmopCausalGraph`. Conversion preserves directed edges and recognized roles,
+`fromDagitty()` converts a `dagitty` object or a DSL string into a
+`CausalGraph`. Conversion preserves directed edges and recognized roles,
 drops non-directed edges, and sets all concept IDs and domains to `NA`. There
 is currently no exported setter to fill in OMOP fields on these existing nodes.
 Rebuild the graph with `addNode()` when validated OMOP anchors are required.
@@ -505,7 +502,7 @@ user interface.
 ## Design decisions
 
 - **Keep portable bundles separate from JSON-LD lockfiles.** Existing
-  `exportOmopCausalGraph()` and `importOmopCausalGraph()` remain available;
+  `exportCausalGraph()` and `importCausalGraph()` remain available;
   bundles add a three-file format without silently changing that contract. The
   implementation follows the compatibility and scope decisions in
   [the portable bundle plan](TASKS/001-portable-graph-bundles.qmd).
@@ -537,8 +534,8 @@ validate or preserve the same cross-file relationships as a bundle.
 
 ```{r}
 lockfile <- tempfile(fileext = ".json")
-exportOmopCausalGraph(graph, path = lockfile)
-restored <- importOmopCausalGraph(path = lockfile)
+exportCausalGraph(graph, path = lockfile)
+restored <- importCausalGraph(path = lockfile)
 restored$adjustmentSets()
 ```
 
@@ -568,10 +565,10 @@ connectionDetails <- DatabaseConnector::createConnectionDetails(
 	user = Sys.getenv("CDM_USER"),
 	password = Sys.getenv("CDM_PASSWORD")
 )
-validation <- validateOmopCausalGraph(studyGraph)
+validation <- validateCausalGraph(studyGraph)
 stopifnot(validation$overall)
-cohorts <- executeOmopCausalGraphPhenotypes(
-	omopCausalGraph = studyGraph,
+cohorts <- executeCausalGraphPhenotypes(
+	causalGraph = studyGraph,
 	connectionDetails = connectionDetails,
 	cdmSchema = "cdm",
 	resultsSchema = "results",
@@ -594,11 +591,16 @@ the full validation result yourself.
 Finally, the direct constructor and cloning are available when needed:
 
 ```{r}
-direct <- OmopCausalGraph$new(name = "Direct construction")
+direct <- CausalGraph$new(name = "Direct construction")
 independent <- graph$clone(deep = TRUE)
 ```
 
 # What changed and why
+
+- **2026-12-13 — CausalGraph rename:** The package namespace, R6 class, and
+  graph-specific function names now use `CausalGraph`. Named graph arguments
+  use `causalGraph`. Existing version 1 bundles and JSON-LD lockfiles can
+  still be imported.
 
 - **2026-12-13 — Portable graph bundles:** Added separate
   `exportGraphBundle()`/`importGraphBundle()` APIs for a CausalJSON 0.2 DAG

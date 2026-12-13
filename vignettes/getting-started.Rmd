@@ -1,8 +1,8 @@
 ---
-title: "Getting Started with OmopCausalGraph"
+title: "Getting Started with CausalGraph"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Getting Started with OmopCausalGraph}
+  %\VignetteIndexEntry{Getting Started with CausalGraph}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -15,19 +15,19 @@ knitr::opts_chunk$set(
 ```
 
 ```{r setup}
-library(OmopCausalGraph)
+library(CausalGraph)
 ```
 
 ## Overview
 
-`OmopCausalGraph` lets you express a pharmacoepidemiology study as a causal DAG
+`CausalGraph` lets you express a pharmacoepidemiology study as a causal DAG
 where every node is anchored to an OMOP Standard Concept ID and can carry
 one or more executable phenotype bindings.
 
 ## 1 — Build a DAG
 
 ```{r build-dag}
-dag <- emptyOmopCausalGraph(
+dag <- emptyCausalGraph(
   name        = "NSAID GI Bleed Study",
   version     = "0.1.0",
   description = "Effect of NSAIDs on upper GI bleed risk",
@@ -73,7 +73,7 @@ print(sb)
 ## 5 — Validate the DAG
 
 ```{r validate}
-v <- validateOmopCausalGraph(dag)
+v <- validateCausalGraph(dag)
 v$overall
 lapply(v$checks, function(c) c$message)
 ```
@@ -111,7 +111,7 @@ dag <- resolvePhenotypes(dag)
 ## 8 — Visualise
 
 ```{r plot-dag}
-p <- plotOmopCausalGraph(dag)
+p <- plotCausalGraph(dag)
 print(p)
 ```
 
@@ -125,7 +125,7 @@ cd <- DatabaseConnector::createConnectionDetails(
   password = rstudioapi::askForPassword()
 )
 
-result <- executeOmopCausalGraphPhenotypes(
+result <- executeCausalGraphPhenotypes(
   dag,
   connectionDetails = cd,
   cdmSchema         = "cdm_v54",
@@ -138,8 +138,8 @@ print(result)
 ## 10 — Export and re-import
 
 ```{r roundtrip, eval = FALSE}
-exportOmopCausalGraph(dag, "nsaid_gi_bleed_v1.json")
+exportCausalGraph(dag, "nsaid_gi_bleed_v1.json")
 
-dag2 <- importOmopCausalGraph("nsaid_gi_bleed_v1.json")
+dag2 <- importCausalGraph("nsaid_gi_bleed_v1.json")
 dag2
 ```

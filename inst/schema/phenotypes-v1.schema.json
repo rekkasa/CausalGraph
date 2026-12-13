@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://omopcausalgraph.org/schema/phenotypes/v1/phenotypes.schema.json",
-  "title": "OmopCausalGraph phenotypes document, version 1",
-  "description": "Phenotype bindings for one OmopCausalGraph bundle. Node references use the CausalJSON node IDs from the companion causal graph file.",
+  "$id": "https://causalgraph.org/schema/phenotypes/v1/phenotypes.schema.json",
+  "title": "CausalGraph phenotypes document, version 1",
+  "description": "Phenotype bindings for one CausalGraph bundle. Node references use the CausalJSON node IDs from the companion causal graph file.",
   "type": "object",
   "required": ["formatVersion", "causalJson", "bindings"],
   "additionalProperties": false,

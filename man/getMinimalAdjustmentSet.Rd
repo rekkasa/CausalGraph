@@ -4,10 +4,10 @@
 \alias{getMinimalAdjustmentSet}
 \title{Get minimal adjustment sets for all exposure-outcome pairs}
 \usage{
-getMinimalAdjustmentSet(omopCausalGraph)
+getMinimalAdjustmentSet(causalGraph)
 }
 \arguments{
-\item{omopCausalGraph}{An \code{OmopCausalGraph} object.}
+\item{causalGraph}{A \code{CausalGraph} object.}
 }
 \value{
 A named list of class \code{omop_adjustment_sets}, keyed by
@@ -16,25 +16,25 @@ vectors). Empty list means no valid set exists (unidentifiable).
 }
 \description{
 Queries \code{dagitty::adjustmentSets()} for every exposure-outcome pair defined
-in the DAG and returns all valid minimal sets. Does not mutate \code{omopCausalGraph} and does
+in the DAG and returns all valid minimal sets. Does not mutate \code{causalGraph} and does
 not auto-select; use \code{setAdjustmentSet()} to record the analyst's choice.
 }
 \examples{
-omopCausalGraph <- emptyOmopCausalGraph("Example")
-omopCausalGraph <- addNode(omopCausalGraph, "Confounder", 1L, "Condition")
-omopCausalGraph <- addNode(omopCausalGraph, "Exposure",   2L, "Drug")
-omopCausalGraph <- addNode(omopCausalGraph, "Outcome",    3L, "Condition")
-omopCausalGraph <- addCausal(omopCausalGraph, "Confounder", c("Exposure", "Outcome"))
-omopCausalGraph <- addCausal(omopCausalGraph, "Exposure",  "Outcome")
-omopCausalGraph <- setExposure(omopCausalGraph, "Exposure")
-omopCausalGraph <- setOutcome(omopCausalGraph,  "Outcome")
-sets <- getMinimalAdjustmentSet(omopCausalGraph)
+causalGraph <- emptyCausalGraph("Example")
+causalGraph <- addNode(causalGraph, "Confounder", 1L, "Condition")
+causalGraph <- addNode(causalGraph, "Exposure",   2L, "Drug")
+causalGraph <- addNode(causalGraph, "Outcome",    3L, "Condition")
+causalGraph <- addCausal(causalGraph, "Confounder", c("Exposure", "Outcome"))
+causalGraph <- addCausal(causalGraph, "Exposure",  "Outcome")
+causalGraph <- setExposure(causalGraph, "Exposure")
+causalGraph <- setOutcome(causalGraph,  "Outcome")
+sets <- getMinimalAdjustmentSet(causalGraph)
 print(sets)
 
 }
 \seealso{
 Other analytics:
-\code{\link[=plotOmopCausalGraph]{plotOmopCausalGraph()}},
+\code{\link[=plotCausalGraph]{plotCausalGraph()}},
 \code{\link[=setAdjustmentSet]{setAdjustmentSet()}}
 }
 \concept{analytics}

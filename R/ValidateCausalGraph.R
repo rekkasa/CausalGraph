@@ -1,9 +1,9 @@
-#' Validate an OmopCausalGraph before execution
+#' Validate a CausalGraph before execution
 #'
 #' @description
 #' Runs a battery of named checks and returns a structured result. Never
 #' throws — callers decide how to react to failures. Called internally by
-#' `executeOmopCausalGraphPhenotypes()`.
+#' `executeCausalGraphPhenotypes()`.
 #'
 #' Checks performed:
 #' - `has_exposure`: at least one node with role `exposure`.
@@ -15,29 +15,29 @@
 #'   adjustment set entry.
 #' - `no_adjusted_collider`: warns when any `adjusted` node is a collider.
 #'
-#' @param omopCausalGraph An `OmopCausalGraph` object.
+#' @param causalGraph A `CausalGraph` object.
 #'
 #' @return A list with:
 #'   - `checks`: named list, each element `list(pass = logical, message = character)`.
 #'   - `overall`: `TRUE` if all checks pass.
 #'
 #' @examples
-#' omopCausalGraph <- emptyOmopCausalGraph("Example")
-#' omopCausalGraph <- addNode(omopCausalGraph, "Exposure", 1L, "Drug")
-#' omopCausalGraph <- addNode(omopCausalGraph, "Outcome",  2L, "Condition")
-#' omopCausalGraph <- setExposure(omopCausalGraph, "Exposure")
-#' omopCausalGraph <- setOutcome(omopCausalGraph,  "Outcome")
-#' result <- validateOmopCausalGraph(omopCausalGraph)
+#' causalGraph <- emptyCausalGraph("Example")
+#' causalGraph <- addNode(causalGraph, "Exposure", 1L, "Drug")
+#' causalGraph <- addNode(causalGraph, "Outcome",  2L, "Condition")
+#' causalGraph <- setExposure(causalGraph, "Exposure")
+#' causalGraph <- setOutcome(causalGraph,  "Outcome")
+#' result <- validateCausalGraph(causalGraph)
 #' result$overall
 #'
 #' @family validation
 #' @export
-validateOmopCausalGraph <- function(omopCausalGraph) {
-  if (!inherits(omopCausalGraph, "OmopCausalGraph")) {
-    stop("'omopCausalGraph' must be an OmopCausalGraph object.", call. = FALSE)
+validateCausalGraph <- function(causalGraph) {
+  if (!inherits(causalGraph, "CausalGraph")) {
+    stop("'causalGraph' must be a CausalGraph object.", call. = FALSE)
   }
 
-  roles  <- omopCausalGraph$roles()
+  roles  <- causalGraph$roles()
   checks <- list()
 
   exposures <- roles$node[roles$role == "exposure"]
@@ -52,7 +52,7 @@ validateOmopCausalGraph <- function(omopCausalGraph) {
     message = if (length(outcomes) >= 1L) "OK" else "No outcome node set. Use setOutcome()."
   )
 
-  adjSets <- omopCausalGraph$adjustmentSets()
+  adjSets <- causalGraph$adjustmentSets()
   if (length(exposures) > 0 && length(outcomes) > 0) {
     pairsNeeded  <- as.vector(outer(exposures, outcomes,
                                     FUN = function(exposure, outcome) paste0(exposure, "__", outcome)))
@@ -75,7 +75,7 @@ validateOmopCausalGraph <- function(omopCausalGraph) {
     exposures, outcomes,
     unlist(lapply(adjSets, `[[`, "nodes"), use.names = FALSE)
   ))
-  bindings        <- omopCausalGraph$bindings()
+  bindings        <- causalGraph$bindings()
   unboundNodes    <- character(0)
   demographicsOnly <- character(0)
   for (nodeName in requiredNodes) {
@@ -101,10 +101,10 @@ validateOmopCausalGraph <- function(omopCausalGraph) {
   adjustedNodes    <- roles$node[roles$role == "adjusted"]
   colliderWarnings <- character(0)
   if (length(adjustedNodes) > 0 && length(exposures) > 0 && length(outcomes) > 0) {
-    ancestorGraph <- tryCatch(dagitty::ancestorGraph(omopCausalGraph$dagittyGraph()), error = function(omopCausalGraphError) NULL)
+    ancestorGraph <- tryCatch(dagitty::ancestorGraph(causalGraph$dagittyGraph()), error = function(causalGraphError) NULL)
     if (!is.null(ancestorGraph)) {
       for (nodeName in adjustedNodes) {
-        nodeParents <- dagitty::parents(omopCausalGraph$dagittyGraph(), nodeName)
+        nodeParents <- dagitty::parents(causalGraph$dagittyGraph(), nodeName)
         if (length(nodeParents) >= 2L) colliderWarnings <- c(colliderWarnings, nodeName)
       }
     }

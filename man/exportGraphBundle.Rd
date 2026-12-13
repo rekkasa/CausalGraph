@@ -2,10 +2,10 @@
 % Please edit documentation in R/ExportGraphBundle.R
 \name{exportGraphBundle}
 \alias{exportGraphBundle}
-\title{Export a portable OmopCausalGraph bundle}
+\title{Export a portable CausalGraph bundle}
 \usage{
 exportGraphBundle(
-  omopCausalGraph,
+  causalGraph,
   directory,
   slug,
   description = NULL,
@@ -14,7 +14,7 @@ exportGraphBundle(
 )
 }
 \arguments{
-\item{omopCausalGraph}{An \code{OmopCausalGraph} object.}
+\item{causalGraph}{A \code{CausalGraph} object.}
 
 \item{directory}{Existing destination parent directory.}
 
@@ -63,7 +63,7 @@ does not fetch remote definitions, so a bundle with unresolved references is
 portable as a record but not guaranteed to be executable offline.
 }
 \examples{
-graph <- emptyOmopCausalGraph(
+graph <- emptyCausalGraph(
   name = "Example bundle",
   description = "A minimal example graph",
   author = "Study team"
@@ -87,8 +87,8 @@ restored$roles()
 }
 \seealso{
 Other serialization:
-\code{\link[=exportOmopCausalGraph]{exportOmopCausalGraph()}},
-\code{\link[=importGraphBundle]{importGraphBundle()}},
-\code{\link[=importOmopCausalGraph]{importOmopCausalGraph()}}
+\code{\link[=exportCausalGraph]{exportCausalGraph()}},
+\code{\link[=importCausalGraph]{importCausalGraph()}},
+\code{\link[=importGraphBundle]{importGraphBundle()}}
 }
 \concept{serialization}

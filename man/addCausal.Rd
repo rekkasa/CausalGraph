@@ -2,12 +2,12 @@
 % Please edit documentation in R/AddCausal.R
 \name{addCausal}
 \alias{addCausal}
-\title{Add directed causal edge(s) to an OmopCausalGraph}
+\title{Add directed causal edge(s) to a CausalGraph}
 \usage{
-addCausal(omopCausalGraph, cause, effect, evidence = NA_character_)
+addCausal(causalGraph, cause, effect, evidence = NA_character_)
 }
 \arguments{
-\item{omopCausalGraph}{An \code{OmopCausalGraph} object.}
+\item{causalGraph}{A \code{CausalGraph} object.}
 
 \item{cause}{Name(s) of the cause node(s).}
 
@@ -17,7 +17,7 @@ addCausal(omopCausalGraph, cause, effect, evidence = NA_character_)
 number of edges if length-1 or \code{NA}.}
 }
 \value{
-\code{omopCausalGraph}, invisibly.
+\code{causalGraph}, invisibly.
 }
 \description{
 Adds one or more directed edges (\code{cause -> effect}) to the DAG. Before
@@ -33,12 +33,12 @@ Vectorisation rules:
 }
 }
 \examples{
-omopCausalGraph <- emptyOmopCausalGraph("Example")
-omopCausalGraph <- addNode(omopCausalGraph, "Confounder", 1L, "Condition")
-omopCausalGraph <- addNode(omopCausalGraph, "Exposure",   2L, "Drug")
-omopCausalGraph <- addNode(omopCausalGraph, "Outcome",    3L, "Condition")
-omopCausalGraph <- addCausal(omopCausalGraph, "Confounder", c("Exposure", "Outcome"))
-omopCausalGraph <- addCausal(omopCausalGraph, "Exposure",  "Outcome")
+causalGraph <- emptyCausalGraph("Example")
+causalGraph <- addNode(causalGraph, "Confounder", 1L, "Condition")
+causalGraph <- addNode(causalGraph, "Exposure",   2L, "Drug")
+causalGraph <- addNode(causalGraph, "Outcome",    3L, "Condition")
+causalGraph <- addCausal(causalGraph, "Confounder", c("Exposure", "Outcome"))
+causalGraph <- addCausal(causalGraph, "Exposure",  "Outcome")
 
 }
 \seealso{
@@ -46,7 +46,7 @@ Other construction:
 \code{\link[=addEdgesFromCsv]{addEdgesFromCsv()}},
 \code{\link[=addNode]{addNode()}},
 \code{\link[=addNodesFromCsv]{addNodesFromCsv()}},
-\code{\link[=emptyOmopCausalGraph]{emptyOmopCausalGraph()}},
+\code{\link[=emptyCausalGraph]{emptyCausalGraph()}},
 \code{\link[=fromDagitty]{fromDagitty()}}
 }
 \concept{construction}

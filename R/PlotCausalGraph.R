@@ -1,6 +1,6 @@
-buildSugiyamaLayout <- function(omopCausalGraph) {
-  edges    <- omopCausalGraph$edges()[, c("cause", "effect")]
-  vertices <- omopCausalGraph$constructs()[, "name", drop = FALSE]
+buildSugiyamaLayout <- function(causalGraph) {
+  edges    <- causalGraph$edges()[, c("cause", "effect")]
+  vertices <- causalGraph$constructs()[, "name", drop = FALSE]
 
   graph <- igraph::graph_from_data_frame(
     d        = edges,
@@ -19,10 +19,10 @@ buildSugiyamaLayout <- function(omopCausalGraph) {
   layout
 }
 
-#' Plot an OmopCausalGraph
+#' Plot a CausalGraph
 #'
 #' @description
-#' Renders an `OmopCausalGraph` as a `ggplot2` object coloured by causal role,
+#' Renders a `CausalGraph` as a `ggplot2` object coloured by causal role,
 #' using a Sugiyama hierarchical layout (via `ggraph` and `igraph`) oriented
 #' left-to-right so causal flow reads naturally from exposure to outcome.
 #'
@@ -40,7 +40,7 @@ buildSugiyamaLayout <- function(omopCausalGraph) {
 #' `#cccccc`. Pass a named character vector to `nodeColors` to override
 #' per-role defaults.
 #'
-#' @param omopCausalGraph An `OmopCausalGraph` object.
+#' @param causalGraph A `CausalGraph` object.
 #' @param nodeColors Named character vector of hex colours keyed by role name
 #'   (`"exposure"`, `"outcome"`, `"unobserved"`, `"adjusted"`, `"selected"`,
 #'   `"plain"`). Overrides defaults for the specified roles.
@@ -55,25 +55,25 @@ buildSugiyamaLayout <- function(omopCausalGraph) {
 #' @return A `ggplot2` object. Never prints; supports `+` extensibility.
 #'
 #' @examples
-#' omopCausalGraph <- emptyOmopCausalGraph("Example")
-#' omopCausalGraph <- addNode(omopCausalGraph, "Confounder", 1L, "Condition")
-#' omopCausalGraph <- addNode(omopCausalGraph, "Exposure",   2L, "Drug")
-#' omopCausalGraph <- addNode(omopCausalGraph, "Outcome",    3L, "Condition")
-#' omopCausalGraph <- addCausal(omopCausalGraph, "Confounder", c("Exposure", "Outcome"))
-#' omopCausalGraph <- addCausal(omopCausalGraph, "Exposure",  "Outcome")
-#' omopCausalGraph <- setExposure(omopCausalGraph, "Exposure")
-#' omopCausalGraph <- setOutcome(omopCausalGraph,  "Outcome")
-#' p <- plotOmopCausalGraph(omopCausalGraph)
+#' causalGraph <- emptyCausalGraph("Example")
+#' causalGraph <- addNode(causalGraph, "Confounder", 1L, "Condition")
+#' causalGraph <- addNode(causalGraph, "Exposure",   2L, "Drug")
+#' causalGraph <- addNode(causalGraph, "Outcome",    3L, "Condition")
+#' causalGraph <- addCausal(causalGraph, "Confounder", c("Exposure", "Outcome"))
+#' causalGraph <- addCausal(causalGraph, "Exposure",  "Outcome")
+#' causalGraph <- setExposure(causalGraph, "Exposure")
+#' causalGraph <- setOutcome(causalGraph,  "Outcome")
+#' p <- plotCausalGraph(causalGraph)
 #'
 #' @family analytics
 #' @export
-plotOmopCausalGraph <- function(omopCausalGraph,
-                    nodeColors = NULL,
-                    nodeSize   = NULL,
-                    labelSize  = NULL,
-                    edgeColor  = "#444444") {
-  if (!inherits(omopCausalGraph, "OmopCausalGraph")) {
-    stop("'omopCausalGraph' must be an OmopCausalGraph object.", call. = FALSE)
+plotCausalGraph <- function(causalGraph,
+                            nodeColors = NULL,
+                            nodeSize   = NULL,
+                            labelSize  = NULL,
+                            edgeColor  = "#444444") {
+  if (!inherits(causalGraph, "CausalGraph")) {
+    stop("'causalGraph' must be a CausalGraph object.", call. = FALSE)
   }
 
   defaultColors <- c(
@@ -88,12 +88,12 @@ plotOmopCausalGraph <- function(omopCausalGraph,
     defaultColors[names(nodeColors)] <- nodeColors
   }
 
-  roles    <- omopCausalGraph$roles()
-  bindings <- omopCausalGraph$bindings()
+  roles    <- causalGraph$roles()
+  bindings <- causalGraph$bindings()
 
   rolePriority <- c("exposure", "outcome", "unobserved", "adjusted", "selected")
-  nodeRoleMap  <- stats::setNames(rep("plain", nrow(omopCausalGraph$constructs())),
-                                  omopCausalGraph$constructs()$name)
+  nodeRoleMap  <- stats::setNames(rep("plain", nrow(causalGraph$constructs())),
+                                  causalGraph$constructs()$name)
   for (priority in rev(rolePriority)) {
     nodesWithRole <- roles$node[roles$role == priority]
     nodeRoleMap[nodesWithRole] <- priority
@@ -106,14 +106,14 @@ plotOmopCausalGraph <- function(omopCausalGraph,
     !is.null(activeDef) && !identical(activeDef$type, "demographics")
   }
 
-  layoutData <- buildSugiyamaLayout(omopCausalGraph)
+  layoutData <- buildSugiyamaLayout(causalGraph)
 
   layoutData$role       <- nodeRoleMap[layoutData$name]
   layoutData$fillColor  <- defaultColors[layoutData$role]
   layoutData$bound      <- vapply(layoutData$name, hasBinding, logical(1))
   layoutData$nodeStroke <- ifelse(layoutData$bound, 1.5, 0.5)
 
-  nConstructs  <- nrow(omopCausalGraph$constructs())
+  nConstructs  <- nrow(causalGraph$constructs())
   isLargeGraph <- nConstructs > 10L
 
   if (is.null(nodeSize)) {

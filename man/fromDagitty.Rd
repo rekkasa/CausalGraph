@@ -2,7 +2,7 @@
 % Please edit documentation in R/FromDagitty.R
 \name{fromDagitty}
 \alias{fromDagitty}
-\title{Create an OmopCausalGraph from a dagitty graph}
+\title{Create a CausalGraph from a dagitty graph}
 \usage{
 fromDagitty(
   dagittyGraph,
@@ -30,11 +30,11 @@ parsing.}
 \item{orcid}{Optional ORCID iD.}
 }
 \value{
-An \code{OmopCausalGraph} object.
+A \code{CausalGraph} object.
 }
 \description{
-Converts a \code{dagitty} graph (or a raw dagitty DSL string) into an
-\code{OmopCausalGraph}, preserving node names, directed edges, and any causal
+Converts a \code{dagitty} graph (or a raw dagitty DSL string) into a
+\code{CausalGraph}, preserving node names, directed edges, and any causal
 roles already encoded in the dagitty object (exposure, outcome,
 latent → unobserved, adjusted, selected).
 
@@ -42,7 +42,7 @@ When a character string is supplied, two sanitizers run automatically before
 parsing:
 \itemize{
 \item Position metadata (\verb{bb=}, \verb{[pos="..."]}) is stripped — it is not
-used by \code{OmopCausalGraph} and some versions of the dagitty R package do
+used by \code{CausalGraph} and some versions of the dagitty R package do
 not accept the combined \verb{[role,pos="..."]} syntax produced by
 dagitty.io.
 \item The string \verb{--} inside quoted node names is replaced with a single
@@ -55,8 +55,8 @@ Non-directed edges (\verb{<->}, \verb{--}) are silently dropped.
 }
 \examples{
 g <- dagitty::dagitty("dag { X [exposure]; Y [outcome]; Z -> X; Z -> Y; X -> Y }")
-omopCausalGraph <- fromDagitty(g, name = "My Study")
-omopCausalGraph
+causalGraph <- fromDagitty(g, name = "My Study")
+causalGraph
 
 # Raw string pasted from dagitty.io also works:
 dagStr <- 'dag { bb="0,0,1,1"
@@ -64,7 +64,7 @@ dagStr <- 'dag { bb="0,0,1,1"
   Y [outcome,pos="0.8,0.5"]
   Z [pos="0.5,0.1"]
   Z -> X; Z -> Y; X -> Y }'
-omopCausalGraph <- fromDagitty(dagStr, name = "My Study")
+causalGraph <- fromDagitty(dagStr, name = "My Study")
 
 }
 \seealso{
@@ -73,6 +73,6 @@ Other construction:
 \code{\link[=addEdgesFromCsv]{addEdgesFromCsv()}},
 \code{\link[=addNode]{addNode()}},
 \code{\link[=addNodesFromCsv]{addNodesFromCsv()}},
-\code{\link[=emptyOmopCausalGraph]{emptyOmopCausalGraph()}}
+\code{\link[=emptyCausalGraph]{emptyCausalGraph()}}
 }
 \concept{construction}

@@ -9,23 +9,23 @@
 \alias{setSelected}
 \title{Set causal roles on DAG nodes}
 \usage{
-setExposure(omopCausalGraph, node)
+setExposure(causalGraph, node)
 
-setOutcome(omopCausalGraph, node)
+setOutcome(causalGraph, node)
 
-setUnobserved(omopCausalGraph, node)
+setUnobserved(causalGraph, node)
 
-setAdjusted(omopCausalGraph, node)
+setAdjusted(causalGraph, node)
 
-setSelected(omopCausalGraph, node)
+setSelected(causalGraph, node)
 }
 \arguments{
-\item{omopCausalGraph}{An \code{OmopCausalGraph} object.}
+\item{causalGraph}{A \code{CausalGraph} object.}
 
 \item{node}{Character vector of node name(s).}
 }
 \value{
-\code{omopCausalGraph}, invisibly.
+\code{causalGraph}, invisibly.
 }
 \description{
 Five functions that assign \code{dagitty}-compatible causal roles to nodes.
@@ -40,11 +40,11 @@ Disallowed combinations:
 }
 }
 \examples{
-omopCausalGraph <- emptyOmopCausalGraph("Example")
-omopCausalGraph <- addNode(omopCausalGraph, "Exposure", 1L, "Drug")
-omopCausalGraph <- addNode(omopCausalGraph, "Outcome",  2L, "Condition")
-omopCausalGraph <- setExposure(omopCausalGraph, "Exposure")
-omopCausalGraph <- setOutcome(omopCausalGraph,  "Outcome")
+causalGraph <- emptyCausalGraph("Example")
+causalGraph <- addNode(causalGraph, "Exposure", 1L, "Drug")
+causalGraph <- addNode(causalGraph, "Outcome",  2L, "Condition")
+causalGraph <- setExposure(causalGraph, "Exposure")
+causalGraph <- setOutcome(causalGraph,  "Outcome")
 
 }
 \concept{roles}

@@ -1,4 +1,4 @@
-#' Export a portable OmopCausalGraph bundle
+#' Export a portable CausalGraph bundle
 #'
 #' @description
 #' Writes a self-contained bundle for one study graph:
@@ -27,7 +27,7 @@
 #' does not fetch remote definitions, so a bundle with unresolved references is
 #' portable as a record but not guaranteed to be executable offline.
 #'
-#' @param omopCausalGraph An `OmopCausalGraph` object.
+#' @param causalGraph A `CausalGraph` object.
 #' @param directory Existing destination parent directory.
 #' @param slug Safe bundle name: lowercase letters, digits and single hyphens.
 #'   It names the new directory and the `<slug>.causal.json` file. It is a file
@@ -44,7 +44,7 @@
 #' @return The created bundle directory, invisibly.
 #'
 #' @examples
-#' graph <- emptyOmopCausalGraph(
+#' graph <- emptyCausalGraph(
 #'   name = "Example bundle",
 #'   description = "A minimal example graph",
 #'   author = "Study team"
@@ -67,14 +67,14 @@
 #'
 #' @family serialization
 #' @export
-exportGraphBundle <- function(omopCausalGraph,
+exportGraphBundle <- function(causalGraph,
                               directory,
                               slug,
                               description = NULL,
                               authors = NULL,
                               license = NULL) {
-  if (!inherits(omopCausalGraph, "OmopCausalGraph")) {
-    stop("'omopCausalGraph' must be an OmopCausalGraph object.", call. = FALSE)
+  if (!inherits(causalGraph, "CausalGraph")) {
+    stop("'causalGraph' must be a CausalGraph object.", call. = FALSE)
   }
   if (!is.character(directory) ||
       length(directory) != 1L ||
@@ -116,7 +116,7 @@ exportGraphBundle <- function(omopCausalGraph,
     ), call. = FALSE)
   }
 
-  studyMetadata <- omopCausalGraph$metadata()
+  studyMetadata <- causalGraph$metadata()
   descriptionInfo <- .bundleDescription(description, studyMetadata)
   authorsInfo     <- .bundleAuthors(authors, studyMetadata)
   licenseInfo     <- .bundleLicense(license)
@@ -135,11 +135,11 @@ exportGraphBundle <- function(omopCausalGraph,
     ), call. = FALSE)
   }
 
-  nodeIds <- .bundleNodeIdMap(omopCausalGraph)
+  nodeIds <- .bundleNodeIdMap(causalGraph)
 
   causalFile <- paste0(slug, .bundleCausalFileSuffix)
   causalJsonDocument <- .buildCausalJsonDocument(
-    graph       = omopCausalGraph,
+    graph       = causalGraph,
     description = descriptionInfo$value,
     authors     = authorsInfo$value,
     license     = licenseInfo$value,
@@ -149,13 +149,13 @@ exportGraphBundle <- function(omopCausalGraph,
   causalJsonHash <- .sha256Text(causalJsonText)
 
   phenotypesDocument <- .buildPhenotypesDocument(
-    graph      = omopCausalGraph,
+    graph      = causalGraph,
     causalFile = causalFile,
     causalHash = causalJsonHash,
     nodeIds    = nodeIds
   )
   packageStateDocument <- .buildPackageStateDocument(
-    graph      = omopCausalGraph,
+    graph      = causalGraph,
     causalFile = causalFile,
     causalHash = causalJsonHash,
     nodeIds    = nodeIds

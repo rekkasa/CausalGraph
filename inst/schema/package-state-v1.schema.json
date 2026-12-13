@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://omopcausalgraph.org/schema/package-state/v1/package-state.schema.json",
-  "title": "OmopCausalGraph package state document, version 1",
-  "description": "Package-specific state needed to reconstruct an OmopCausalGraph object from a bundle. Node references use the CausalJSON node IDs from the companion causal graph file.",
+  "$id": "https://causalgraph.org/schema/package-state/v1/package-state.schema.json",
+  "title": "CausalGraph package state document, version 1",
+  "description": "Package-specific state needed to reconstruct a CausalGraph object from a bundle. Node references use the CausalJSON node IDs from the companion causal graph file.",
   "type": "object",
   "required": [
     "formatVersion",
@@ -25,7 +25,9 @@
       "additionalProperties": false,
       "properties": {
         "name": {
-          "const": "OmopCausalGraph"
+          "description": "Name of the exporting package. Accepts the original name for bundles written before the rename to CausalGraph.",
+          "type": "string",
+          "pattern": "^(?:Omop)?CausalGraph$"
         },
         "version": {
           "type": "string",

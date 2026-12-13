@@ -1,22 +1,25 @@
 test_that("export/import round-trip preserves nodes without concept IDs", {
-  dag <- emptyOmopCausalGraph("Unanchored study")
+  dag <- emptyCausalGraph("Unanchored study")
   dag <- addNode(dag, "Construct without concept")
   dag <- addNode(dag, "Anchored construct", 123L, "Condition")
   dag <- addCausal(dag, "Anchored construct", "Construct without concept")
 
   path <- withr::local_tempfile(fileext = ".json")
-  exportOmopCausalGraph(dag, path)
+  exportCausalGraph(dag, path)
+  lockfile <- jsonlite::read_json(path)
+  expect_identical(lockfile[["@type"]], "CausalGraph")
+  expect_identical(lockfile[["@context"]], "https://causalgraph.org/context/v1")
   lockfileText <- paste(readLines(path, warn = FALSE), collapse = "\n")
   expect_false(grepl("terms/NA", lockfileText, fixed = TRUE))
 
-  restored <- importOmopCausalGraph(path)
+  restored <- importCausalGraph(path)
   expect_true(is.na(restored$constructs()$conceptId[1]))
   expect_equal(restored$constructs()$conceptId[2], 123L)
   expect_equal(nrow(restored$edges()), 1L)
 })
 
 test_that("export/import round-trip preserves structure and SHA-256", {
-  dag <- makeTestOmopCausalGraph()
+  dag <- makeTestCausalGraph()
   json <- '{"ConceptSets":[],"PrimaryCriteria":{"CriteriaList":[]}}'
   dag <- bindPhenotype(dag, "Exposure",   type = "atlasJson", definition = json)
   dag <- bindPhenotype(dag, "Outcome",    type = "atlasJson", definition = json)
@@ -24,8 +27,8 @@ test_that("export/import round-trip preserves structure and SHA-256", {
   dag <- setAdjustmentSet(dag, "Exposure", "Outcome", index = 1L)
 
   path <- withr::local_tempfile(fileext = ".json")
-  exportOmopCausalGraph(dag, path)
-  dag2 <- importOmopCausalGraph(path)
+  exportCausalGraph(dag, path)
+  dag2 <- importCausalGraph(path)
 
   # constructs
   expect_equal(

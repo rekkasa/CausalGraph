@@ -13,23 +13,23 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 
 ## Overview
 
-`exportOmopCausalGraph()` serializes an `OmopCausalGraph` to a JSON-LD lockfile that is both
+`exportCausalGraph()` serializes a `CausalGraph` to a JSON-LD lockfile that is both
 human-readable and machine-processable. The canonical `@context` is bundled in
 `inst/jsonld/context-v1.json` and uses the namespace prefix
-`https://omopcausalgraph.org/vocab/v1#`.
+`https://causalgraph.org/vocab/v1#`.
 
 ## @context mapping
 
 | Term | IRI |
 |------|-----|
-| `construct` | `omocg:construct` |
-| `causal` | `omocg:causal` |
-| `binding` | `omocg:binding` |
-| `exposure` | `omocg:exposure` |
-| `outcome` | `omocg:outcome` |
-| `adjusted` | `omocg:adjusted` |
-| `selected` | `omocg:selected` |
-| `unobserved` | `omocg:unobserved` |
+| `construct` | `cg:construct` |
+| `causal` | `cg:causal` |
+| `binding` | `cg:binding` |
+| `exposure` | `cg:exposure` |
+| `outcome` | `cg:outcome` |
+| `adjusted` | `cg:adjusted` |
+| `selected` | `cg:selected` |
+| `unobserved` | `cg:unobserved` |
 | `conceptId` | Athena IRI `https://athena.ohdsi.org/search-terms/terms/{id}` |
 
 ## Athena IRI scheme
@@ -82,8 +82,8 @@ Run `resolvePhenotypes()` to fetch and embed the JSON at the recorded commit.
 
 ## Forward-compatibility contract
 
-The `version` field in the lockfile records the `OmopCausalGraph` package
-version at export time. `importOmopCausalGraph()` enforces:
+The `version` field in the lockfile records the `CausalGraph` package
+version at export time. `importCausalGraph()` enforces:
 
 - **Major version mismatch**: hard error. Manual migration is required (not
   yet automated; deferred post-1.0).
@@ -92,8 +92,8 @@ version at export time. `importOmopCausalGraph()` enforces:
 This contract ensures lockfiles remain interpretable as the package evolves
 through the 0.x series, with a clear breaking-change signal at 1.0.
 
-## Future: OmopCausalGraphHub
+## Future: CausalGraphHub
 
 The JSON-LD format is designed for a future knowledge graph
-(`OmopCausalGraphHub`) where expert DAGs can be merged and reasoned over using
+(`CausalGraphHub`) where expert DAGs can be merged and reasoned over using
 shared Athena concept IRIs. No Hub integration code is built in version 0.1.0.

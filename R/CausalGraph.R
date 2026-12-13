@@ -1,6 +1,6 @@
-#' OmopCausalGraph R6 Class
+#' CausalGraph R6 Class
 #'
-#' @title OmopCausalGraph: OMOP-anchored Causal DAG Container
+#' @title CausalGraph: OMOP-anchored Causal DAG Container
 #'
 #' @description
 #' Central study container holding a `dagitty` graph, a construct dictionary
@@ -11,12 +11,12 @@
 #' @field name Study name, mirrors `metadata$name`.
 #'
 #' @section Methods:
-#' See exported constructor `emptyOmopCausalGraph()` and the construction, role,
+#' See exported constructor `emptyCausalGraph()` and the construction, role,
 #' validation, analytics, binding, execution, and serialization families.
 #'
 #' @export
-OmopCausalGraph <- R6::R6Class(
-  "OmopCausalGraph",
+CausalGraph <- R6::R6Class(
+  "CausalGraph",
 
   private = list(
     dagittyGraph_    = NULL,
@@ -40,7 +40,7 @@ OmopCausalGraph <- R6::R6Class(
 
     name = NULL,
 
-    #' @description Create a new OmopCausalGraph.
+    #' @description Create a new CausalGraph.
     #' @param name Study name (character scalar).
     #' @param version Semver string, default `"0.1.0"`.
     #' @param description Optional description.
@@ -104,7 +104,7 @@ OmopCausalGraph <- R6::R6Class(
       }, logical(1)))
 
       cat(sprintf(
-        "OmopCausalGraph: %s (v%s)\n  Nodes: %d  Edges: %d\n  Exposures: %s\n  Outcomes:  %s\n  Bound nodes: %d  Unresolved PhenotypeLibrary: %d\n",
+        "CausalGraph: %s (v%s)\n  Nodes: %d  Edges: %d\n  Exposures: %s\n  Outcomes:  %s\n  Bound nodes: %d  Unresolved PhenotypeLibrary: %d\n",
         studyMeta$name, studyMeta$version,
         nNodes, nEdges,
         if (length(exposures)) paste(exposures, collapse = ", ") else "<none>",

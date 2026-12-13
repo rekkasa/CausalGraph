@@ -19,7 +19,7 @@ The bundle is designed so a future library can discover and index it, but this p
 
 ### Compatibility decisions
 
-- Keep the existing `exportOmopCausalGraph()` and `importOmopCausalGraph()` APIs and their current lockfile format. The bundle format is a new, separate API.
+- Keep the existing `exportCausalGraph()` and `importCausalGraph()` APIs and their current lockfile format. The bundle format is a new, separate API.
 - Support **DAGs produced by this package**, not arbitrary CausalJSON graph types.
 - Pin CausalJSON **0.2** in the bundle and tests. Its format is pre-1.0, so upgrades require deliberate compatibility work.
 - Preserve all current phenotype alternatives, active selections, roles, adjustment sets, OMOP fields and study metadata.
@@ -112,7 +112,7 @@ Restrict the slug to safe lowercase letters, digits and hyphens. Reject path sep
 
 ```r
 exportGraphBundle(
-  omopCausalGraph,
+  causalGraph,
   directory,
   slug,
   description = NULL,
@@ -121,7 +121,7 @@ exportGraphBundle(
 )
 ```
 
-- `omopCausalGraph`: an `OmopCausalGraph`.
+- `causalGraph`: a `CausalGraph`.
 - `directory`: existing destination parent directory.
 - `slug`: safe name for the new bundle directory and CausalJSON file.
 - `description`: optional override; otherwise use the graph’s existing description.
@@ -138,7 +138,7 @@ importGraphBundle(directory)
 ```
 
 - `directory`: a bundle directory.
-- Returns a new `OmopCausalGraph`.
+- Returns a new `CausalGraph`.
 - Requires exactly one `*.causal.json` file and both companion files.
 - Checks schema versions, graph hashes, node references and consistency before reconstructing the object.
 - Rejects unsupported graph types and unsupported fields that would otherwise be silently discarded.
@@ -151,7 +151,7 @@ This importer is for **bundles produced by this package**, not a general-purpose
 |---|---|
 | `R/AddNode.R` | Default `conceptId` to `NA_integer_`; validate an ID if provided. Preserve the existing single-ID interface. |
 | `R/AddNodesFromCsv.R` | Make `conceptId` column optional; missing or blank values become `NA`. Retain all-or-nothing validation. |
-| `R/OmopCausalGraph.R` | Retain stable export node IDs and provide internal restoration of original metadata, including creation time. Preserve existing public access patterns where possible. |
+| `R/CausalGraph.R` | Retain stable export node IDs and provide internal restoration of original metadata, including creation time. Preserve existing public access patterns where possible. |
 | `R/ExportGraphBundle.R` **new** | Validate inputs, create the three documents, and safely write the bundle. |
 | `R/ImportGraphBundle.R` **new** | Validate and reconstruct a graph from a package-produced bundle. |
 | `R/GraphBundleFormat.R` **new** | Internal conversion, ID generation, cross-reference checks and version handling. |

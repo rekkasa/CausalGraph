@@ -1,32 +1,32 @@
-test_that("plotOmopCausalGraph returns a ggplot object", {
-  omopCausalGraph <- makeTestOmopCausalGraph()
-  p <- plotOmopCausalGraph(omopCausalGraph)
+test_that("plotCausalGraph returns a ggplot object", {
+  causalGraph <- makeTestCausalGraph()
+  p <- plotCausalGraph(causalGraph)
   expect_s3_class(p, "ggplot")
 })
 
-test_that("plotOmopCausalGraph does not error with custom nodeColors", {
-  omopCausalGraph <- makeTestOmopCausalGraph()
-  expect_no_error(plotOmopCausalGraph(omopCausalGraph, nodeColors = c(exposure = "#ff0000")))
+test_that("plotCausalGraph does not error with custom nodeColors", {
+  causalGraph <- makeTestCausalGraph()
+  expect_no_error(plotCausalGraph(causalGraph, nodeColors = c(exposure = "#ff0000")))
 })
 
-test_that("plotOmopCausalGraph result supports + extension", {
-  omopCausalGraph <- makeTestOmopCausalGraph()
-  p   <- plotOmopCausalGraph(omopCausalGraph) + ggplot2::ggtitle("Extended")
+test_that("plotCausalGraph result supports + extension", {
+  causalGraph <- makeTestCausalGraph()
+  p   <- plotCausalGraph(causalGraph) + ggplot2::ggtitle("Extended")
   expect_s3_class(p, "ggplot")
 })
 
-test_that("plotOmopCausalGraph errors on non-OmopCausalGraph", {
-  expect_error(plotOmopCausalGraph(list()), "OmopCausalGraph")
+test_that("plotCausalGraph errors on non-CausalGraph", {
+  expect_error(plotCausalGraph(list()), "CausalGraph")
 })
 
-test_that("plotOmopCausalGraph large-graph path returns a ggplot object", {
-  omopCausalGraph <- makeLargeTestOmopCausalGraph()
-  p <- plotOmopCausalGraph(omopCausalGraph)
+test_that("plotCausalGraph large-graph path returns a ggplot object", {
+  causalGraph <- makeLargeTestCausalGraph()
+  p <- plotCausalGraph(causalGraph)
   expect_s3_class(p, "ggplot")
 })
 
-test_that("plotOmopCausalGraph large-graph result supports + extension", {
-  omopCausalGraph <- makeLargeTestOmopCausalGraph()
-  p <- plotOmopCausalGraph(omopCausalGraph) + ggplot2::ggtitle("Large graph")
+test_that("plotCausalGraph large-graph result supports + extension", {
+  causalGraph <- makeLargeTestCausalGraph()
+  p <- plotCausalGraph(causalGraph) + ggplot2::ggtitle("Large graph")
   expect_s3_class(p, "ggplot")
 })

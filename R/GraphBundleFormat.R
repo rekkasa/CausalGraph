@@ -123,11 +123,11 @@
   schemaPath <- system.file(
     "schema",
     fileName,
-    package = "OmopCausalGraph"
+    package = "CausalGraph"
   )
   if (!nzchar(schemaPath) || !file.exists(schemaPath)) {
     stop(sprintf(
-      "Bundled schema '%s' was not found. Reinstall OmopCausalGraph.",
+      "Bundled schema '%s' was not found. Reinstall CausalGraph.",
       fileName
     ), call. = FALSE)
   }
@@ -1228,8 +1228,8 @@
   list(
     formatVersion = .bundleFormatVersion,
     package = list(
-      name    = "OmopCausalGraph",
-      version = as.character(utils::packageVersion("OmopCausalGraph"))
+      name    = "CausalGraph",
+      version = as.character(utils::packageVersion("CausalGraph"))
     ),
     causalJson = list(
       file   = causalFile,
@@ -1430,7 +1430,7 @@
     errors <- c(errors, sprintf(
       paste0(
         "Duplicate node label(s) are not representable by ",
-        "OmopCausalGraph: %s."
+        "CausalGraph: %s."
       ),
       paste(unique(labels[duplicated(labels)]), collapse = ", ")
     ))
@@ -2038,7 +2038,7 @@
 
 #' @noRd
 .checkBundlePackageVersion <- function(bundleVersion) {
-  runningVersion <- as.character(utils::packageVersion("OmopCausalGraph"))
+  runningVersion <- as.character(utils::packageVersion("CausalGraph"))
   bundleMajor <- as.integer(strsplit(
     bundleVersion,
     ".",
@@ -2055,8 +2055,8 @@
   if (bundleMajor != runningMajor) {
     stop(sprintf(
       paste0(
-        "Major version mismatch: bundle was written by OmopCausalGraph ",
-        "v%s, running package is v%s. Manual migration is not automated."
+        "Major version mismatch: bundle package version is v%s, ",
+        "running CausalGraph version is v%s. Manual migration is not automated."
       ),
       bundleVersion,
       runningVersion
@@ -2065,7 +2065,7 @@
   if (!identical(bundleVersion, runningVersion)) {
     warning(sprintf(
       paste0(
-        "Bundle was written by OmopCausalGraph v%s, running package is v%s. ",
+        "Bundle package version is v%s, running CausalGraph version is v%s. ",
         "Proceeding; review package-state compatibility after import."
       ),
       bundleVersion,

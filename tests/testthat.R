@@ -1,4 +1,4 @@
 library(testthat)
-library(OmopCausalGraph)
+library(CausalGraph)
 
-test_check("OmopCausalGraph")
+test_check("CausalGraph")

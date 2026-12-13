@@ -19,7 +19,7 @@ normative validation artefact for the format. If Open Causal publishes a
 licence for the schema, record it here and review the redistribution terms.
 
 `jsonvalidate` (drafts 04, 06 and 07) and `rjsoncons`/jsoncons (draft 07) cannot
-validate draft 2020-12. OmopCausalGraph therefore uses its own validator for the
+validate draft 2020-12. CausalGraph therefore uses its own validator for the
 keyword subset present in this pinned schema. The validator fails closed when it
 meets a schema keyword it does not implement, so a future schema revision cannot
 be validated silently. Development checks also compared accepted and rejected

@@ -2,37 +2,37 @@
 #'
 #' @description
 #' Queries `dagitty::adjustmentSets()` for every exposure-outcome pair defined
-#' in the DAG and returns all valid minimal sets. Does not mutate `omopCausalGraph` and does
+#' in the DAG and returns all valid minimal sets. Does not mutate `causalGraph` and does
 #' not auto-select; use `setAdjustmentSet()` to record the analyst's choice.
 #'
-#' @param omopCausalGraph An `OmopCausalGraph` object.
+#' @param causalGraph A `CausalGraph` object.
 #'
 #' @return A named list of class `omop_adjustment_sets`, keyed by
 #'   `"<exposure>__<outcome>"`. Each element is a list of valid sets (character
 #'   vectors). Empty list means no valid set exists (unidentifiable).
 #'
 #' @examples
-#' omopCausalGraph <- emptyOmopCausalGraph("Example")
-#' omopCausalGraph <- addNode(omopCausalGraph, "Confounder", 1L, "Condition")
-#' omopCausalGraph <- addNode(omopCausalGraph, "Exposure",   2L, "Drug")
-#' omopCausalGraph <- addNode(omopCausalGraph, "Outcome",    3L, "Condition")
-#' omopCausalGraph <- addCausal(omopCausalGraph, "Confounder", c("Exposure", "Outcome"))
-#' omopCausalGraph <- addCausal(omopCausalGraph, "Exposure",  "Outcome")
-#' omopCausalGraph <- setExposure(omopCausalGraph, "Exposure")
-#' omopCausalGraph <- setOutcome(omopCausalGraph,  "Outcome")
-#' sets <- getMinimalAdjustmentSet(omopCausalGraph)
+#' causalGraph <- emptyCausalGraph("Example")
+#' causalGraph <- addNode(causalGraph, "Confounder", 1L, "Condition")
+#' causalGraph <- addNode(causalGraph, "Exposure",   2L, "Drug")
+#' causalGraph <- addNode(causalGraph, "Outcome",    3L, "Condition")
+#' causalGraph <- addCausal(causalGraph, "Confounder", c("Exposure", "Outcome"))
+#' causalGraph <- addCausal(causalGraph, "Exposure",  "Outcome")
+#' causalGraph <- setExposure(causalGraph, "Exposure")
+#' causalGraph <- setOutcome(causalGraph,  "Outcome")
+#' sets <- getMinimalAdjustmentSet(causalGraph)
 #' print(sets)
 #'
 #' @family analytics
 #' @export
-getMinimalAdjustmentSet <- function(omopCausalGraph) {
-  if (!inherits(omopCausalGraph, "OmopCausalGraph")) {
-    stop("'omopCausalGraph' must be an OmopCausalGraph object.", call. = FALSE)
+getMinimalAdjustmentSet <- function(causalGraph) {
+  if (!inherits(causalGraph, "CausalGraph")) {
+    stop("'causalGraph' must be a CausalGraph object.", call. = FALSE)
   }
-  roles     <- omopCausalGraph$roles()
+  roles     <- causalGraph$roles()
   exposures <- roles$node[roles$role == "exposure"]
   outcomes  <- roles$node[roles$role == "outcome"]
-  dagittyGraph  <- omopCausalGraph$dagittyGraph()
+  dagittyGraph  <- causalGraph$dagittyGraph()
 
   result <- list()
   for (exposure in exposures) {
@@ -41,7 +41,7 @@ getMinimalAdjustmentSet <- function(omopCausalGraph) {
       availableSets <- tryCatch(
         as.list(dagitty::adjustmentSets(dagittyGraph, exposure = exposure, outcome = outcome,
                                         type = "minimal")),
-        error = function(omopCausalGraphError) list()
+        error = function(causalGraphError) list()
       )
       result[[key]] <- lapply(availableSets, as.character)
     }

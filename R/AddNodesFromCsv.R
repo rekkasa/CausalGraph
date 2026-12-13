@@ -8,22 +8,22 @@
 #' missing or blank `conceptId` is stored as `NA_integer_`, matching
 #' `addNode()`'s optional concept anchor.
 #'
-#' @param omopCausalGraph An `OmopCausalGraph` object.
+#' @param causalGraph A `CausalGraph` object.
 #' @param path Path to the CSV file.
 #'
-#' @return `omopCausalGraph`, invisibly.
+#' @return `causalGraph`, invisibly.
 #'
 #' @examples
 #' \dontrun{
-#' omopCausalGraph <- emptyOmopCausalGraph("Example")
-#' omopCausalGraph <- addNodesFromCsv(omopCausalGraph, "nodes.csv")
+#' causalGraph <- emptyCausalGraph("Example")
+#' causalGraph <- addNodesFromCsv(causalGraph, "nodes.csv")
 #' }
 #'
 #' @family construction
 #' @export
-addNodesFromCsv <- function(omopCausalGraph, path) {
-  if (!inherits(omopCausalGraph, "OmopCausalGraph")) {
-    stop("'omopCausalGraph' must be an OmopCausalGraph object.", call. = FALSE)
+addNodesFromCsv <- function(causalGraph, path) {
+  if (!inherits(causalGraph, "CausalGraph")) {
+    stop("'causalGraph' must be a CausalGraph object.", call. = FALSE)
   }
   if (!file.exists(path)) {
     stop(sprintf("File not found: '%s'.", path), call. = FALSE)
@@ -70,7 +70,7 @@ addNodesFromCsv <- function(omopCausalGraph, path) {
         domains[i] <- row$domain
       }
     }
-    if (row$name %in% omopCausalGraph$constructs()$name) {
+    if (row$name %in% causalGraph$constructs()$name) {
       errors <- c(
         errors,
         sprintf("Row %d: node '%s' already exists.", i, row$name)
@@ -82,11 +82,11 @@ addNodesFromCsv <- function(omopCausalGraph, path) {
   }
 
   for (i in seq_len(nrow(csvData))) {
-    omopCausalGraph$addNodeImpl(
+    causalGraph$addNodeImpl(
       name      = csvData$name[i],
       conceptId = conceptIds[i],
       domain    = domains[i]
     )
   }
-  invisible(omopCausalGraph)
+  invisible(causalGraph)
 }

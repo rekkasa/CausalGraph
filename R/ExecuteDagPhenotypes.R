@@ -1,7 +1,7 @@
 #' Execute phenotype cohorts for all required DAG nodes
 #'
 #' @description
-#' Calls `validateOmopCausalGraph()`, computes the required node set (exposures + outcomes +
+#' Calls `validateCausalGraph()`, computes the required node set (exposures + outcomes +
 #' chosen adjustment set members), generates cohorts via `CohortGenerator`,
 #' and returns a summary table.
 #'
@@ -14,7 +14,7 @@
 #' Requires the `CohortGenerator` and `DatabaseConnector` packages (listed as
 #' `Suggests`); errors with install instructions if missing.
 #'
-#' @param omopCausalGraph An `OmopCausalGraph` object with validation passing.
+#' @param causalGraph A `CausalGraph` object with validation passing.
 #' @param connectionDetails A `DatabaseConnector` connection details object.
 #' @param cdmSchema CDM database schema name.
 #' @param resultsSchema Results/cohort database schema name.
@@ -31,17 +31,17 @@
 #' cd <- DatabaseConnector::createConnectionDetails(
 #'   dbms = "duckdb", server = Eunomia::getEunomiaConnectionDetails()$server
 #' )
-#' result <- executeOmopCausalGraphPhenotypes(omopCausalGraph, cd, "main", "main", "cohort")
+#' result <- executeCausalGraphPhenotypes(causalGraph, cd, "main", "main", "cohort")
 #' }
 #'
 #' @family execution
 #' @export
-executeOmopCausalGraphPhenotypes <- function(omopCausalGraph,
-                                  connectionDetails,
-                                  cdmSchema,
-                                  resultsSchema,
-                                  cohortTable,
-                                  allowIncomplete = FALSE) {
+executeCausalGraphPhenotypes <- function(causalGraph,
+                                         connectionDetails,
+                                         cdmSchema,
+                                         resultsSchema,
+                                         cohortTable,
+                                         allowIncomplete = FALSE) {
   if (!requireNamespace("CohortGenerator",  quietly = TRUE)) {
     stop("Package 'CohortGenerator' required. Install: remotes::install_github('OHDSI/CohortGenerator')", call. = FALSE)
   }
@@ -49,11 +49,11 @@ executeOmopCausalGraphPhenotypes <- function(omopCausalGraph,
     stop("Package 'DatabaseConnector' required. Install: remotes::install_github('OHDSI/DatabaseConnector')", call. = FALSE)
   }
 
-  if (!inherits(omopCausalGraph, "OmopCausalGraph")) {
-    stop("'omopCausalGraph' must be an OmopCausalGraph object.", call. = FALSE)
+  if (!inherits(causalGraph, "CausalGraph")) {
+    stop("'causalGraph' must be a CausalGraph object.", call. = FALSE)
   }
 
-  validation  <- validateOmopCausalGraph(omopCausalGraph)
+  validation  <- validateCausalGraph(causalGraph)
   hardChecks  <- c("has_exposure", "has_outcome")
   softChecks  <- c("adjustment_sets_recorded", "bindings_present")
 
@@ -70,17 +70,17 @@ executeOmopCausalGraphPhenotypes <- function(omopCausalGraph,
     }
   }
 
-  roles     <- omopCausalGraph$roles()
+  roles     <- causalGraph$roles()
   exposures <- roles$node[roles$role == "exposure"]
   outcomes  <- roles$node[roles$role == "outcome"]
-  adjSets   <- omopCausalGraph$adjustmentSets()
-  bindings  <- omopCausalGraph$bindings()
+  adjSets   <- causalGraph$adjustmentSets()
+  bindings  <- causalGraph$bindings()
 
   for (exposure in exposures) {
     for (outcome in outcomes) {
       availableSets <- tryCatch(
-        as.list(dagitty::adjustmentSets(omopCausalGraph$dagittyGraph(), exposure = exposure, outcome = outcome, type = "minimal")),
-        error = function(omopCausalGraphError) list()
+        as.list(dagitty::adjustmentSets(causalGraph$dagittyGraph(), exposure = exposure, outcome = outcome, type = "minimal")),
+        error = function(causalGraphError) list()
       )
       if (length(availableSets) == 0L) {
         msg <- sprintf(

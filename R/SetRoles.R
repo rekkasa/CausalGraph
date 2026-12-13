@@ -10,27 +10,27 @@
 #' - `outcome` + `adjusted` on the same node.
 #' - `exposure` + `outcome` on the same node.
 #'
-#' @param omopCausalGraph An `OmopCausalGraph` object.
+#' @param causalGraph A `CausalGraph` object.
 #' @param node Character vector of node name(s).
 #'
-#' @return `omopCausalGraph`, invisibly.
+#' @return `causalGraph`, invisibly.
 #'
 #' @examples
-#' omopCausalGraph <- emptyOmopCausalGraph("Example")
-#' omopCausalGraph <- addNode(omopCausalGraph, "Exposure", 1L, "Drug")
-#' omopCausalGraph <- addNode(omopCausalGraph, "Outcome",  2L, "Condition")
-#' omopCausalGraph <- setExposure(omopCausalGraph, "Exposure")
-#' omopCausalGraph <- setOutcome(omopCausalGraph,  "Outcome")
+#' causalGraph <- emptyCausalGraph("Example")
+#' causalGraph <- addNode(causalGraph, "Exposure", 1L, "Drug")
+#' causalGraph <- addNode(causalGraph, "Outcome",  2L, "Condition")
+#' causalGraph <- setExposure(causalGraph, "Exposure")
+#' causalGraph <- setOutcome(causalGraph,  "Outcome")
 #'
 #' @name setRoles
 #' @family roles
 NULL
 
-.setRole <- function(omopCausalGraph, node, role) {
-  if (!inherits(omopCausalGraph, "OmopCausalGraph")) {
-    stop("'omopCausalGraph' must be an OmopCausalGraph object.", call. = FALSE)
+.setRole <- function(causalGraph, node, role) {
+  if (!inherits(causalGraph, "CausalGraph")) {
+    stop("'causalGraph' must be a CausalGraph object.", call. = FALSE)
   }
-  nodeNames    <- omopCausalGraph$constructs()$name
+  nodeNames    <- causalGraph$constructs()$name
   missingNodes <- setdiff(node, nodeNames)
   if (length(missingNodes) > 0) {
     stop(sprintf(
@@ -39,27 +39,27 @@ NULL
     ), call. = FALSE)
   }
   for (nodeName in node) {
-    omopCausalGraph$setRoleImpl(nodeName, role)
+    causalGraph$setRoleImpl(nodeName, role)
   }
-  invisible(omopCausalGraph)
+  invisible(causalGraph)
 }
 
 #' @rdname setRoles
 #' @export
-setExposure <- function(omopCausalGraph, node) .setRole(omopCausalGraph, node, "exposure")
+setExposure <- function(causalGraph, node) .setRole(causalGraph, node, "exposure")
 
 #' @rdname setRoles
 #' @export
-setOutcome <- function(omopCausalGraph, node) .setRole(omopCausalGraph, node, "outcome")
+setOutcome <- function(causalGraph, node) .setRole(causalGraph, node, "outcome")
 
 #' @rdname setRoles
 #' @export
-setUnobserved <- function(omopCausalGraph, node) .setRole(omopCausalGraph, node, "unobserved")
+setUnobserved <- function(causalGraph, node) .setRole(causalGraph, node, "unobserved")
 
 #' @rdname setRoles
 #' @export
-setAdjusted <- function(omopCausalGraph, node) .setRole(omopCausalGraph, node, "adjusted")
+setAdjusted <- function(causalGraph, node) .setRole(causalGraph, node, "adjusted")
 
 #' @rdname setRoles
 #' @export
-setSelected <- function(omopCausalGraph, node) .setRole(omopCausalGraph, node, "selected")
+setSelected <- function(causalGraph, node) .setRole(causalGraph, node, "selected")

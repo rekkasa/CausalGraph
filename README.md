@@ -1,14 +1,14 @@
 
-# OmopCausalGraph
+# CausalGraph
 
 <!-- badges: start -->
 
 [![License: Apache
 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0)
-[![R-CMD-check](https://github.com/OHDSI/OmopCausalGraph/workflows/R-CMD-check/badge.svg)](https://github.com/OHDSI/OmopCausalGraph/actions)
+[![R-CMD-check](https://github.com/OHDSI/CausalGraph/workflows/R-CMD-check/badge.svg)](https://github.com/OHDSI/CausalGraph/actions)
 <!-- badges: end -->
 
-OmopCausalGraph brings an analyst’s causal directed acyclic graph (DAG),
+CausalGraph brings an analyst’s causal directed acyclic graph (DAG),
 OMOP Common Data Model (CDM) concept anchors, phenotype definitions, and
 study metadata together in a mutable R6 object. Analysts can build or
 import a DAG, inspect adjustment sets, bind phenotype definitions,
@@ -26,12 +26,12 @@ clinically or causally correct.
 ``` r
 # Using renv:
 renv::install(
-  packages = "OHDSI/OmopCausalGraph"
+  packages = "OHDSI/CausalGraph"
 )
 
 # Or with pak:
 pak::pak(
-  pkg = "OHDSI/OmopCausalGraph"
+  pkg = "OHDSI/CausalGraph"
 )
 ```
 
@@ -43,55 +43,55 @@ definition. Review adjustment sets and replace the example bindings with
 appropriate definitions before a real analysis.
 
 ``` r
-graph <- OmopCausalGraph::emptyOmopCausalGraph(
+graph <- CausalGraph::emptyCausalGraph(
   name = "Illustrative treatment study",
   description = "An example causal study",
   author = "Study team"
 )
 
-graph <- OmopCausalGraph::addNode(
-  omopCausalGraph = graph,
+graph <- CausalGraph::addNode(
+  causalGraph = graph,
   name = "Confounder"
 )
-graph <- OmopCausalGraph::addNode(
-  omopCausalGraph = graph,
+graph <- CausalGraph::addNode(
+  causalGraph = graph,
   name = "Treatment",
   conceptId = 2L,
   domain = "Drug"
 )
-graph <- OmopCausalGraph::addNode(
-  omopCausalGraph = graph,
+graph <- CausalGraph::addNode(
+  causalGraph = graph,
   name = "Outcome",
   conceptId = 3L,
   domain = "Condition"
 )
 
-graph <- OmopCausalGraph::addCausal(
-  omopCausalGraph = graph,
+graph <- CausalGraph::addCausal(
+  causalGraph = graph,
   cause = "Confounder",
   effect = c("Treatment", "Outcome")
 )
-graph <- OmopCausalGraph::addCausal(
-  omopCausalGraph = graph,
+graph <- CausalGraph::addCausal(
+  causalGraph = graph,
   cause = "Treatment",
   effect = "Outcome"
 )
-graph <- OmopCausalGraph::setExposure(
-  omopCausalGraph = graph,
+graph <- CausalGraph::setExposure(
+  causalGraph = graph,
   node = "Treatment"
 )
-graph <- OmopCausalGraph::setOutcome(
-  omopCausalGraph = graph,
+graph <- CausalGraph::setOutcome(
+  causalGraph = graph,
   node = "Outcome"
 )
 
-sets <- OmopCausalGraph::getMinimalAdjustmentSet(
-  omopCausalGraph = graph
+sets <- CausalGraph::getMinimalAdjustmentSet(
+  causalGraph = graph
 )
 print(x = sets)
 # Review the candidates before choosing an index.
-graph <- OmopCausalGraph::setAdjustmentSet(
-  omopCausalGraph = graph,
+graph <- CausalGraph::setAdjustmentSet(
+  causalGraph = graph,
   exposure = "Treatment",
   outcome = "Outcome",
   index = 1L
@@ -99,31 +99,31 @@ graph <- OmopCausalGraph::setAdjustmentSet(
 
 # Illustrative JSON only: not a real cohort definition.
 example_json <- '{"ConceptSets":[],"PrimaryCriteria":{"CriteriaList":[]}}'
-graph <- OmopCausalGraph::bindPhenotype(
-  omopCausalGraph = graph,
+graph <- CausalGraph::bindPhenotype(
+  causalGraph = graph,
   node = "Treatment",
   type = "atlasJson",
   definition = example_json
 )
-graph <- OmopCausalGraph::bindPhenotype(
-  omopCausalGraph = graph,
+graph <- CausalGraph::bindPhenotype(
+  causalGraph = graph,
   node = "Outcome",
   type = "atlasJson",
   definition = example_json
 )
-graph <- OmopCausalGraph::bindPhenotype(
-  omopCausalGraph = graph,
+graph <- CausalGraph::bindPhenotype(
+  causalGraph = graph,
   node = "Confounder",
   type = "atlasJson",
   definition = example_json
 )
-validation <- OmopCausalGraph::validateOmopCausalGraph(
-  omopCausalGraph = graph
+validation <- CausalGraph::validateCausalGraph(
+  causalGraph = graph
 )
 validation$checks
 
-plot <- OmopCausalGraph::plotOmopCausalGraph(
-  omopCausalGraph = graph
+plot <- CausalGraph::plotCausalGraph(
+  causalGraph = graph
 )
 print(x = plot)
 ```
@@ -151,13 +151,13 @@ bundle_parent <- tempfile(
 dir.create(
   path = bundle_parent
 )
-bundle_path <- OmopCausalGraph::exportGraphBundle(
-  omopCausalGraph = graph,
+bundle_path <- CausalGraph::exportGraphBundle(
+  causalGraph = graph,
   directory = bundle_parent,
   slug = "illustrative-study",
   license = "CC-BY-4.0"
 )
-restored <- OmopCausalGraph::importGraphBundle(
+restored <- CausalGraph::importGraphBundle(
   directory = bundle_path
 )
 restored$adjustmentSets()
@@ -170,8 +170,9 @@ can therefore be preserved but may not be executable offline. Import
 validates the files and their cross-references; it supports
 package-produced DAG bundles, not arbitrary CausalJSON documents.
 
-The separate legacy single-file JSON-LD API remains available through
-`exportOmopCausalGraph()` and `importOmopCausalGraph()`.
+Use `exportCausalGraph()` and `importCausalGraph()` for single-file JSON-LD
+lockfiles. Version 1 bundles and JSON-LD lockfiles created before the rename
+can still be imported.
 
 ## Execute cohorts in an OMOP CDM
 
@@ -185,11 +186,11 @@ graph above is not suitable for execution, even if its bookkeeping
 validation passes.
 
 ``` r
-study_graph <- OmopCausalGraph::resolvePhenotypes(
-  omopCausalGraph = study_graph
+study_graph <- CausalGraph::resolvePhenotypes(
+  causalGraph = study_graph
 )
-validation <- OmopCausalGraph::validateOmopCausalGraph(
-  omopCausalGraph = study_graph
+validation <- CausalGraph::validateCausalGraph(
+  causalGraph = study_graph
 )
 stopifnot(validation$overall)
 
@@ -199,8 +200,8 @@ connection_details <- DatabaseConnector::createConnectionDetails(
   user = Sys.getenv(x = "CDM_USER"),
   password = Sys.getenv(x = "CDM_PASSWORD")
 )
-cohorts <- OmopCausalGraph::executeOmopCausalGraphPhenotypes(
-  omopCausalGraph = study_graph,
+cohorts <- CausalGraph::executeCausalGraphPhenotypes(
+  causalGraph = study_graph,
   connectionDetails = connection_details,
   cdmSchema = "cdm",
   resultsSchema = "results",

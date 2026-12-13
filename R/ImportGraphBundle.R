@@ -1,9 +1,10 @@
-#' Import a portable OmopCausalGraph bundle
+#' Import a portable CausalGraph bundle
 #'
 #' @description
-#' Reconstructs an `OmopCausalGraph` from a bundle written by
+#' Reconstructs a `CausalGraph` from a bundle written by
 #' `exportGraphBundle()`. The importer is deliberately strict: it is for bundles
-#' produced by this package, not a general-purpose CausalJSON importer.
+#' produced by this package, including version 1 bundles written before the
+#' package rename. It is not a general-purpose CausalJSON importer.
 #'
 #' Before reconstructing the object it checks:
 #'
@@ -25,10 +26,10 @@
 #'
 #' @param directory A bundle directory.
 #'
-#' @return A new `OmopCausalGraph` object.
+#' @return A new `CausalGraph` object.
 #'
 #' @examples
-#' graph <- emptyOmopCausalGraph(
+#' graph <- emptyCausalGraph(
 #'   name = "Example bundle",
 #'   description = "A minimal example graph",
 #'   author = "Study team"
@@ -211,7 +212,7 @@ importGraphBundle <- function(directory) {
     as.character(study[["orcid"]])
   }
 
-  omopCausalGraph <- OmopCausalGraph$new(
+  causalGraph <- CausalGraph$new(
     name        = study[["name"]],
     version     = study[["version"]],
     description = studyDescription,
@@ -245,17 +246,17 @@ importGraphBundle <- function(directory) {
     if (is.null(domain)) {
       domain <- NA_character_
     }
-    omopCausalGraph$addNodeImpl(
+    causalGraph$addNodeImpl(
       name      = nodeRecord[["name"]],
       conceptId = conceptId,
       domain    = domain
     )
   }
   if (length(stateNodes) > 0L) {
-    omopCausalGraph$setNodeIdsImpl(nodeIds)
+    causalGraph$setNodeIdsImpl(nodeIds)
   }
 
-  omopCausalGraph$restoreMetadataImpl(list(
+  causalGraph$restoreMetadataImpl(list(
     name        = study[["name"]],
     version     = study[["version"]],
     description = studyDescription,
@@ -279,7 +280,7 @@ importGraphBundle <- function(directory) {
     if (is.null(evidenceNote)) {
       evidenceNote <- NA_character_
     }
-    omopCausalGraph$addEdgeImpl(
+    causalGraph$addEdgeImpl(
       cause    = causeName,
       effect   = effectName,
       evidence = evidenceNote
@@ -292,7 +293,7 @@ importGraphBundle <- function(directory) {
       roleRecord[["nodeId"]],
       roleRecord[["nodeId"]]
     )
-    omopCausalGraph$setRoleImpl(nodeName, roleRecord[["role"]])
+    causalGraph$setRoleImpl(nodeName, roleRecord[["role"]])
   }
 
   for (bindingRecord in phenotypes[["bindings"]]) {
@@ -302,13 +303,13 @@ importGraphBundle <- function(directory) {
       bindingRecord[["nodeId"]]
     )
     for (alternative in bindingRecord[["alternatives"]]) {
-      omopCausalGraph$bindPhenotypeImpl(
+      causalGraph$bindPhenotypeImpl(
         nodeName,
         alternative[["alias"]],
         .bindingDataFromBundle(alternative)
       )
     }
-    omopCausalGraph$setActiveBindingImpl(
+    causalGraph$setActiveBindingImpl(
       nodeName,
       bindingRecord[["active"]]
     )
@@ -337,14 +338,14 @@ importGraphBundle <- function(directory) {
       character(1)
     ))
     adjustmentKey <- paste0(exposureName, "__", outcomeName)
-    omopCausalGraph$setAdjustmentSetImpl(
+    causalGraph$setAdjustmentSetImpl(
       adjustmentKey,
       as.integer(adjustmentEntry[["index"]]),
       selectedNodeNames
     )
   }
 
-  omopCausalGraph
+  causalGraph
 }
 
 #' @noRd

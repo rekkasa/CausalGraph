@@ -24,7 +24,7 @@
 #' active. If `alias` is supplied, it is registered as a named alternative;
 #' the active binding is unchanged unless no binding existed before.
 #'
-#' @param omopCausalGraph An `OmopCausalGraph` object.
+#' @param causalGraph A `CausalGraph` object.
 #' @param node Node name (character scalar).
 #' @param type Binding type; one of `"atlasJson"`, `"capr"`,
 #'   `"PhenotypeLibrary"`, `"demographics"`.
@@ -38,19 +38,19 @@
 #' @param bundle Logical. For `"PhenotypeLibrary"` only: if `TRUE`, immediately
 #'   fetch and embed the definition from GitHub.
 #'
-#' @return `omopCausalGraph`, invisibly.
+#' @return `causalGraph`, invisibly.
 #'
 #' @examples
-#' omopCausalGraph <- emptyOmopCausalGraph("Example")
-#' omopCausalGraph <- addNode(omopCausalGraph, "Exposure", 1L, "Drug")
+#' causalGraph <- emptyCausalGraph("Example")
+#' causalGraph <- addNode(causalGraph, "Exposure", 1L, "Drug")
 #' atlas_json <- '{"ConceptSets":[],"PrimaryCriteria":{"CriteriaList":[]}}'
-#' omopCausalGraph <- bindPhenotype(omopCausalGraph, "Exposure", type = "atlasJson", definition = atlas_json)
+#' causalGraph <- bindPhenotype(causalGraph, "Exposure", type = "atlasJson", definition = atlas_json)
 #'
 #' @family bindings
 #' @export
-bindPhenotype <- function(omopCausalGraph, node, type, definition, alias = NULL, bundle = FALSE) {
-  if (!inherits(omopCausalGraph, "OmopCausalGraph")) {
-    stop("'omopCausalGraph' must be an OmopCausalGraph object.", call. = FALSE)
+bindPhenotype <- function(causalGraph, node, type, definition, alias = NULL, bundle = FALSE) {
+  if (!inherits(causalGraph, "CausalGraph")) {
+    stop("'causalGraph' must be a CausalGraph object.", call. = FALSE)
   }
   validTypes <- c("atlasJson", "capr", "PhenotypeLibrary", "demographics")
   if (!type %in% validTypes) {
@@ -58,8 +58,8 @@ bindPhenotype <- function(omopCausalGraph, node, type, definition, alias = NULL,
       "'type' must be one of: %s.", paste(validTypes, collapse = ", ")
     ), call. = FALSE)
   }
-  if (!node %in% omopCausalGraph$constructs()$name) {
-    stop(sprintf("Node '%s' does not exist in the OMOPCAUSALGRAPH.", node), call. = FALSE)
+  if (!node %in% causalGraph$constructs()$name) {
+    stop(sprintf("Node '%s' does not exist in the CAUSALGRAPH.", node), call. = FALSE)
   }
 
   aliasKey <- if (is.null(alias)) "default" else alias
@@ -136,8 +136,8 @@ bindPhenotype <- function(omopCausalGraph, node, type, definition, alias = NULL,
     }
   )
 
-  omopCausalGraph$bindPhenotypeImpl(node, aliasKey, bindingData)
-  invisible(omopCausalGraph)
+  causalGraph$bindPhenotypeImpl(node, aliasKey, bindingData)
+  invisible(causalGraph)
 }
 
 # Internal helper used by bindPhenotype(bundle=TRUE) and resolvePhenotypes()

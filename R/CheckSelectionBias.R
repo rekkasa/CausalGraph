@@ -1,32 +1,32 @@
-#' Check for selection bias in an OmopCausalGraph
+#' Check for selection bias in a CausalGraph
 #'
 #' @description
 #' Identifies nodes with the `selected` role and, for each exposure-outcome pair,
 #' enumerates backdoor paths opened by conditioning on those nodes.
 #'
-#' @param omopCausalGraph An `OmopCausalGraph` object.
+#' @param causalGraph A `CausalGraph` object.
 #'
 #' @return A `data.frame` with columns `selected_node`, `exposure`, `outcome`,
 #'   `opened_backdoor_path`. Returns an empty data frame if no `selected` nodes
 #'   exist.
 #'
 #' @examples
-#' omopCausalGraph <- emptyOmopCausalGraph("Example")
-#' omopCausalGraph <- addNode(omopCausalGraph, "Exposure", 1L, "Drug")
-#' omopCausalGraph <- addNode(omopCausalGraph, "Outcome",  2L, "Condition")
-#' omopCausalGraph <- addNode(omopCausalGraph, "Selected", 3L, "Observation")
-#' omopCausalGraph <- addCausal(omopCausalGraph, "Exposure", "Selected")
-#' omopCausalGraph <- addCausal(omopCausalGraph, "Outcome",  "Selected")
-#' omopCausalGraph <- setExposure(omopCausalGraph, "Exposure")
-#' omopCausalGraph <- setOutcome(omopCausalGraph,  "Outcome")
-#' omopCausalGraph <- setSelected(omopCausalGraph, "Selected")
-#' checkSelectionBias(omopCausalGraph)
+#' causalGraph <- emptyCausalGraph("Example")
+#' causalGraph <- addNode(causalGraph, "Exposure", 1L, "Drug")
+#' causalGraph <- addNode(causalGraph, "Outcome",  2L, "Condition")
+#' causalGraph <- addNode(causalGraph, "Selected", 3L, "Observation")
+#' causalGraph <- addCausal(causalGraph, "Exposure", "Selected")
+#' causalGraph <- addCausal(causalGraph, "Outcome",  "Selected")
+#' causalGraph <- setExposure(causalGraph, "Exposure")
+#' causalGraph <- setOutcome(causalGraph,  "Outcome")
+#' causalGraph <- setSelected(causalGraph, "Selected")
+#' checkSelectionBias(causalGraph)
 #'
 #' @family validation
 #' @export
-checkSelectionBias <- function(omopCausalGraph) {
-  if (!inherits(omopCausalGraph, "OmopCausalGraph")) {
-    stop("'omopCausalGraph' must be an OmopCausalGraph object.", call. = FALSE)
+checkSelectionBias <- function(causalGraph) {
+  if (!inherits(causalGraph, "CausalGraph")) {
+    stop("'causalGraph' must be a CausalGraph object.", call. = FALSE)
   }
 
   emptyResult <- data.frame(
@@ -37,7 +37,7 @@ checkSelectionBias <- function(omopCausalGraph) {
     stringsAsFactors     = FALSE
   )
 
-  roles         <- omopCausalGraph$roles()
+  roles         <- causalGraph$roles()
   selectedNodes <- roles$node[roles$role == "selected"]
   if (length(selectedNodes) == 0L) return(emptyResult)
 
@@ -45,21 +45,21 @@ checkSelectionBias <- function(omopCausalGraph) {
   outcomes  <- roles$node[roles$role == "outcome"]
   if (length(exposures) == 0L || length(outcomes) == 0L) return(emptyResult)
 
-  dagittyGraph <- omopCausalGraph$dagittyGraph()
+  dagittyGraph <- causalGraph$dagittyGraph()
   rows     <- list()
 
   for (selectedNode in selectedNodes) {
     conditionedGraph <- tryCatch(
       dagitty::adjustmentSets(dagittyGraph, exposure = exposures[1], outcome = outcomes[1],
                               adjust.for = selectedNode),
-      error = function(omopCausalGraphError) NULL
+      error = function(causalGraphError) NULL
     )
 
     for (exposure in exposures) {
       for (outcome in outcomes) {
         allPaths <- tryCatch(
           dagitty::paths(dagittyGraph, from = exposure, to = outcome, directed = FALSE),
-          error = function(omopCausalGraphError) list(paths = character(0))
+          error = function(causalGraphError) list(paths = character(0))
         )
         pathStrings <- if (length(allPaths$paths) > 0)
           as.character(allPaths$paths)

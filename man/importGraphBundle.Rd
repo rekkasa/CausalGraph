@@ -2,7 +2,7 @@
 % Please edit documentation in R/ImportGraphBundle.R
 \name{importGraphBundle}
 \alias{importGraphBundle}
-\title{Import a portable OmopCausalGraph bundle}
+\title{Import a portable CausalGraph bundle}
 \usage{
 importGraphBundle(directory)
 }
@@ -10,12 +10,13 @@ importGraphBundle(directory)
 \item{directory}{A bundle directory.}
 }
 \value{
-A new \code{OmopCausalGraph} object.
+A new \code{CausalGraph} object.
 }
 \description{
-Reconstructs an \code{OmopCausalGraph} from a bundle written by
+Reconstructs a \code{CausalGraph} from a bundle written by
 \code{exportGraphBundle()}. The importer is deliberately strict: it is for bundles
-produced by this package, not a general-purpose CausalJSON importer.
+produced by this package, including version 1 bundles written before the
+package rename. It is not a general-purpose CausalJSON importer.
 
 Before reconstructing the object it checks:
 \itemize{
@@ -37,7 +38,7 @@ description override) remains in the CausalJSON file. The reconstructed
 graph restores the original package study metadata from \code{package-state.json}.
 }
 \examples{
-graph <- emptyOmopCausalGraph(
+graph <- emptyCausalGraph(
   name = "Example bundle",
   description = "A minimal example graph",
   author = "Study team"
@@ -61,8 +62,8 @@ restored$metadata()
 }
 \seealso{
 Other serialization:
+\code{\link[=exportCausalGraph]{exportCausalGraph()}},
 \code{\link[=exportGraphBundle]{exportGraphBundle()}},
-\code{\link[=exportOmopCausalGraph]{exportOmopCausalGraph()}},
-\code{\link[=importOmopCausalGraph]{importOmopCausalGraph()}}
+\code{\link[=importCausalGraph]{importCausalGraph()}}
 }
 \concept{serialization}

@@ -6,23 +6,23 @@
 #'
 #' Required columns: `cause`, `effect`. Optional column: `evidence`.
 #'
-#' @param omopCausalGraph An `OmopCausalGraph` object.
+#' @param causalGraph A `CausalGraph` object.
 #' @param path Path to the CSV file.
 #'
-#' @return `omopCausalGraph`, invisibly.
+#' @return `causalGraph`, invisibly.
 #'
 #' @examples
 #' \dontrun{
-#' omopCausalGraph <- emptyOmopCausalGraph("Example")
-#' omopCausalGraph <- addNodesFromCsv(omopCausalGraph, "nodes.csv")
-#' omopCausalGraph <- addEdgesFromCsv(omopCausalGraph, "edges.csv")
+#' causalGraph <- emptyCausalGraph("Example")
+#' causalGraph <- addNodesFromCsv(causalGraph, "nodes.csv")
+#' causalGraph <- addEdgesFromCsv(causalGraph, "edges.csv")
 #' }
 #'
 #' @family construction
 #' @export
-addEdgesFromCsv <- function(omopCausalGraph, path) {
-  if (!inherits(omopCausalGraph, "OmopCausalGraph")) {
-    stop("'omopCausalGraph' must be an OmopCausalGraph object.", call. = FALSE)
+addEdgesFromCsv <- function(causalGraph, path) {
+  if (!inherits(causalGraph, "CausalGraph")) {
+    stop("'causalGraph' must be a CausalGraph object.", call. = FALSE)
   }
   if (!file.exists(path)) {
     stop(sprintf("File not found: '%s'.", path), call. = FALSE)
@@ -38,9 +38,9 @@ addEdgesFromCsv <- function(omopCausalGraph, path) {
   }
   if (!"evidence" %in% names(csvData)) csvData$evidence <- NA_character_
 
-  nodeNames    <- omopCausalGraph$constructs()$name
+  nodeNames    <- causalGraph$constructs()$name
   errors       <- character(0)
-  workingEdges <- omopCausalGraph$edges()
+  workingEdges <- causalGraph$edges()
 
   for (i in seq_len(nrow(csvData))) {
     row <- csvData[i, ]
@@ -80,7 +80,7 @@ addEdgesFromCsv <- function(omopCausalGraph, path) {
   for (i in seq_len(nrow(csvData))) {
     row      <- csvData[i, ]
     evidence <- if (is.na(row$evidence) || nchar(row$evidence) == 0) NA_character_ else row$evidence
-    omopCausalGraph$addEdgeImpl(row$cause, row$effect, evidence)
+    causalGraph$addEdgeImpl(row$cause, row$effect, evidence)
   }
-  invisible(omopCausalGraph)
+  invisible(causalGraph)
 }

@@ -1,22 +1,22 @@
-#' Import an OmopCausalGraph from a JSON-LD lockfile
+#' Import a CausalGraph from a JSON-LD lockfile
 #'
 #' @description
-#' Reconstructs an `OmopCausalGraph` from a file created by
-#' `exportOmopCausalGraph()`. Hard-errors on major version mismatch between the
+#' Reconstructs a `CausalGraph` from a file created by
+#' `exportCausalGraph()`. Hard-errors on major version mismatch between the
 #' lockfile and the running package; warns on minor/patch mismatch and proceeds.
 #'
 #' @param path Path to the JSON-LD lockfile.
 #'
-#' @return A rehydrated `OmopCausalGraph` object.
+#' @return A rehydrated `CausalGraph` object.
 #'
 #' @examples
 #' \dontrun{
-#' omopCausalGraph <- importOmopCausalGraph("study.json")
+#' causalGraph <- importCausalGraph("study.json")
 #' }
 #'
 #' @family serialization
 #' @export
-importOmopCausalGraph <- function(path) {
+importCausalGraph <- function(path) {
   if (!file.exists(path)) {
     stop(sprintf("File not found: '%s'.", path), call. = FALSE)
   }
@@ -24,7 +24,7 @@ importOmopCausalGraph <- function(path) {
   doc <- jsonlite::read_json(path, simplifyVector = FALSE)
 
   fileVersion <- doc$version
-  pkgVersion  <- as.character(utils::packageVersion("OmopCausalGraph"))
+  pkgVersion  <- as.character(utils::packageVersion("CausalGraph"))
 
   .versionMajor <- function(v) as.integer(strsplit(as.character(v), ".", fixed = TRUE)[[1]][1])
 
@@ -46,7 +46,7 @@ importOmopCausalGraph <- function(path) {
   }
 
   studyMeta <- doc$metadata
-  omopCausalGraph <- OmopCausalGraph$new(
+  causalGraph <- CausalGraph$new(
     name        = studyMeta$name,
     version     = studyMeta$version %||% "0.1.0",
     description = studyMeta$description %||% NA_character_,
@@ -63,7 +63,7 @@ importOmopCausalGraph <- function(path) {
     } else {
       conceptId <- suppressWarnings(as.integer(conceptId))
     }
-    omopCausalGraph$addNodeImpl(
+    causalGraph$addNodeImpl(
       name      = constructNode$name,
       conceptId = conceptId,
       domain    = constructNode$domain %||% NA_character_
@@ -71,7 +71,7 @@ importOmopCausalGraph <- function(path) {
   }
 
   for (edge in doc$edges) {
-    omopCausalGraph$addEdgeImpl(
+    causalGraph$addEdgeImpl(
       cause    = edge$cause,
       effect   = edge$effect,
       evidence = edge$evidence %||% NA_character_
@@ -80,7 +80,7 @@ importOmopCausalGraph <- function(path) {
 
   for (roleEntry in doc$roles) {
     for (role in roleEntry$roles) {
-      omopCausalGraph$setRoleImpl(roleEntry$node, role)
+      causalGraph$setRoleImpl(roleEntry$node, role)
     }
   }
 
@@ -95,21 +95,21 @@ importOmopCausalGraph <- function(path) {
       if (!is.null(alternative$repo))        bindingData$repo        <- alternative$repo
       if (!is.null(alternative$resolved))    bindingData$resolved    <- isTRUE(alternative$resolved)
       if (!is.null(alternative$column))      bindingData$column      <- alternative$column
-      omopCausalGraph$bindPhenotypeImpl(nodeName, alternative$alias, bindingData)
+      causalGraph$bindPhenotypeImpl(nodeName, alternative$alias, bindingData)
     }
     activeAlt <- Filter(function(alt) isTRUE(alt$active), bindingEntry$alternatives)
     if (length(activeAlt) > 0) {
-      omopCausalGraph$setActiveBindingImpl(nodeName, activeAlt[[1]]$alias)
+      causalGraph$setActiveBindingImpl(nodeName, activeAlt[[1]]$alias)
     }
   }
 
   for (adjustmentEntry in doc$adjustmentSets) {
     key <- paste0(adjustmentEntry$exposure, "__", adjustmentEntry$outcome)
-    omopCausalGraph$setAdjustmentSetImpl(key, as.integer(adjustmentEntry$index),
+    causalGraph$setAdjustmentSetImpl(key, as.integer(adjustmentEntry$index),
                              as.character(unlist(adjustmentEntry$nodes)))
   }
 
-  omopCausalGraph
+  causalGraph
 }
 
 # Null-coalescing helper (not exported)

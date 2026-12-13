@@ -1,8 +1,8 @@
-#' Create an OmopCausalGraph from a dagitty graph
+#' Create a CausalGraph from a dagitty graph
 #'
 #' @description
-#' Converts a `dagitty` graph (or a raw dagitty DSL string) into an
-#' `OmopCausalGraph`, preserving node names, directed edges, and any causal
+#' Converts a `dagitty` graph (or a raw dagitty DSL string) into a
+#' `CausalGraph`, preserving node names, directed edges, and any causal
 #' roles already encoded in the dagitty object (exposure, outcome,
 #' latent → unobserved, adjusted, selected).
 #'
@@ -10,7 +10,7 @@
 #' parsing:
 #' \itemize{
 #'   \item Position metadata (`bb=`, `[pos="..."]`) is stripped — it is not
-#'     used by `OmopCausalGraph` and some versions of the dagitty R package do
+#'     used by `CausalGraph` and some versions of the dagitty R package do
 #'     not accept the combined `[role,pos="..."]` syntax produced by
 #'     dagitty.io.
 #'   \item The string `--` inside quoted node names is replaced with a single
@@ -31,12 +31,12 @@
 #' @param author Optional author name.
 #' @param orcid Optional ORCID iD.
 #'
-#' @return An `OmopCausalGraph` object.
+#' @return A `CausalGraph` object.
 #'
 #' @examples
 #' g <- dagitty::dagitty("dag { X [exposure]; Y [outcome]; Z -> X; Z -> Y; X -> Y }")
-#' omopCausalGraph <- fromDagitty(g, name = "My Study")
-#' omopCausalGraph
+#' causalGraph <- fromDagitty(g, name = "My Study")
+#' causalGraph
 #'
 #' # Raw string pasted from dagitty.io also works:
 #' dagStr <- 'dag { bb="0,0,1,1"
@@ -44,7 +44,7 @@
 #'   Y [outcome,pos="0.8,0.5"]
 #'   Z [pos="0.5,0.1"]
 #'   Z -> X; Z -> Y; X -> Y }'
-#' omopCausalGraph <- fromDagitty(dagStr, name = "My Study")
+#' causalGraph <- fromDagitty(dagStr, name = "My Study")
 #'
 #' @family construction
 #' @export
@@ -73,7 +73,7 @@ fromDagitty <- function(dagittyGraph,
     stop("'name' must be a single non-empty character string.", call. = FALSE)
   }
 
-  omopCausalGraph <- OmopCausalGraph$new(
+  causalGraph <- CausalGraph$new(
     name        = name,
     version     = version,
     description = description,
@@ -82,13 +82,13 @@ fromDagitty <- function(dagittyGraph,
   )
 
   for (nodeName in names(dagittyGraph)) {
-    omopCausalGraph$addNodeImpl(nodeName, NA_integer_, NA_character_)
+    causalGraph$addNodeImpl(nodeName, NA_integer_, NA_character_)
   }
 
   edgesData     <- dagitty::edges(dagittyGraph)
   directedEdges <- edgesData[edgesData$e == "->", , drop = FALSE]
   for (i in seq_len(nrow(directedEdges))) {
-    omopCausalGraph$addEdgeImpl(directedEdges$v[i], directedEdges$w[i], NA_character_)
+    causalGraph$addEdgeImpl(directedEdges$v[i], directedEdges$w[i], NA_character_)
   }
 
   roleMap <- list(
@@ -101,17 +101,17 @@ fromDagitty <- function(dagittyGraph,
 
   for (role in names(roleMap)) {
     for (nodeName in roleMap[[role]]) {
-      omopCausalGraph$setRoleImpl(nodeName, role)
+      causalGraph$setRoleImpl(nodeName, role)
     }
   }
 
-  omopCausalGraph
+  causalGraph
 }
 
 # Strip bb= and pos= attributes from a dagitty DSL string.
 # The combined [role,pos="..."] syntax from dagitty.io is not accepted by all
 # versions of the dagitty R package; standalone [pos="..."] is irrelevant to
-# OmopCausalGraph regardless.
+# CausalGraph regardless.
 #' @noRd
 .stripDagittyPositions <- function(s) {
   s <- gsub('bb="[^"]*"[ \t]*\n?', "", s)

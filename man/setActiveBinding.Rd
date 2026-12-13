@@ -4,30 +4,30 @@
 \alias{setActiveBinding}
 \title{Switch the active phenotype binding for a node}
 \usage{
-setActiveBinding(omopCausalGraph, node, alias)
+setActiveBinding(causalGraph, node, alias)
 }
 \arguments{
-\item{omopCausalGraph}{An \code{OmopCausalGraph} object.}
+\item{causalGraph}{A \code{CausalGraph} object.}
 
 \item{node}{Node name (character scalar).}
 
 \item{alias}{Alias key to activate.}
 }
 \value{
-\code{omopCausalGraph}, invisibly.
+\code{causalGraph}, invisibly.
 }
 \description{
 Changes which named binding alternative is active for a node. The active
-binding is the one used by \code{executeOmopCausalGraphPhenotypes()} and serialization.
+binding is the one used by \code{executeCausalGraphPhenotypes()} and serialization.
 }
 \examples{
-omopCausalGraph <- emptyOmopCausalGraph("Example")
-omopCausalGraph <- addNode(omopCausalGraph, "Exposure", 1L, "Drug")
+causalGraph <- emptyCausalGraph("Example")
+causalGraph <- addNode(causalGraph, "Exposure", 1L, "Drug")
 json1 <- '{"ConceptSets":[],"PrimaryCriteria":{"CriteriaList":[]}}'
 json2 <- '{"ConceptSets":[],"PrimaryCriteria":{"CriteriaList":[]}}'
-omopCausalGraph <- bindPhenotype(omopCausalGraph, "Exposure", type = "atlasJson", definition = json1)
-omopCausalGraph <- bindPhenotype(omopCausalGraph, "Exposure", type = "atlasJson", definition = json2, alias = "v2")
-omopCausalGraph <- setActiveBinding(omopCausalGraph, "Exposure", alias = "v2")
+causalGraph <- bindPhenotype(causalGraph, "Exposure", type = "atlasJson", definition = json1)
+causalGraph <- bindPhenotype(causalGraph, "Exposure", type = "atlasJson", definition = json2, alias = "v2")
+causalGraph <- setActiveBinding(causalGraph, "Exposure", alias = "v2")
 
 }
 \seealso{

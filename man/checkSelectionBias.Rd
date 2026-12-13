@@ -2,12 +2,12 @@
 % Please edit documentation in R/CheckSelectionBias.R
 \name{checkSelectionBias}
 \alias{checkSelectionBias}
-\title{Check for selection bias in an OmopCausalGraph}
+\title{Check for selection bias in a CausalGraph}
 \usage{
-checkSelectionBias(omopCausalGraph)
+checkSelectionBias(causalGraph)
 }
 \arguments{
-\item{omopCausalGraph}{An \code{OmopCausalGraph} object.}
+\item{causalGraph}{A \code{CausalGraph} object.}
 }
 \value{
 A \code{data.frame} with columns \code{selected_node}, \code{exposure}, \code{outcome},
@@ -19,20 +19,20 @@ Identifies nodes with the \code{selected} role and, for each exposure-outcome pa
 enumerates backdoor paths opened by conditioning on those nodes.
 }
 \examples{
-omopCausalGraph <- emptyOmopCausalGraph("Example")
-omopCausalGraph <- addNode(omopCausalGraph, "Exposure", 1L, "Drug")
-omopCausalGraph <- addNode(omopCausalGraph, "Outcome",  2L, "Condition")
-omopCausalGraph <- addNode(omopCausalGraph, "Selected", 3L, "Observation")
-omopCausalGraph <- addCausal(omopCausalGraph, "Exposure", "Selected")
-omopCausalGraph <- addCausal(omopCausalGraph, "Outcome",  "Selected")
-omopCausalGraph <- setExposure(omopCausalGraph, "Exposure")
-omopCausalGraph <- setOutcome(omopCausalGraph,  "Outcome")
-omopCausalGraph <- setSelected(omopCausalGraph, "Selected")
-checkSelectionBias(omopCausalGraph)
+causalGraph <- emptyCausalGraph("Example")
+causalGraph <- addNode(causalGraph, "Exposure", 1L, "Drug")
+causalGraph <- addNode(causalGraph, "Outcome",  2L, "Condition")
+causalGraph <- addNode(causalGraph, "Selected", 3L, "Observation")
+causalGraph <- addCausal(causalGraph, "Exposure", "Selected")
+causalGraph <- addCausal(causalGraph, "Outcome",  "Selected")
+causalGraph <- setExposure(causalGraph, "Exposure")
+causalGraph <- setOutcome(causalGraph,  "Outcome")
+causalGraph <- setSelected(causalGraph, "Selected")
+checkSelectionBias(causalGraph)
 
 }
 \seealso{
 Other validation:
-\code{\link[=validateOmopCausalGraph]{validateOmopCausalGraph()}}
+\code{\link[=validateCausalGraph]{validateCausalGraph()}}
 }
 \concept{validation}

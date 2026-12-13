@@ -12,23 +12,23 @@
 #' On partial failure, errors for all failing bindings are aggregated and
 #' reported together after attempting all bindings.
 #'
-#' @param omopCausalGraph An `OmopCausalGraph` object.
+#' @param causalGraph A `CausalGraph` object.
 #'
-#' @return `omopCausalGraph`, invisibly.
+#' @return `causalGraph`, invisibly.
 #'
 #' @examples
 #' \dontrun{
-#' omopCausalGraph <- resolvePhenotypes(omopCausalGraph)
+#' causalGraph <- resolvePhenotypes(causalGraph)
 #' }
 #'
 #' @family bindings
 #' @export
-resolvePhenotypes <- function(omopCausalGraph) {
-  if (!inherits(omopCausalGraph, "OmopCausalGraph")) {
-    stop("'omopCausalGraph' must be an OmopCausalGraph object.", call. = FALSE)
+resolvePhenotypes <- function(causalGraph) {
+  if (!inherits(causalGraph, "CausalGraph")) {
+    stop("'causalGraph' must be a CausalGraph object.", call. = FALSE)
   }
 
-  bindings <- omopCausalGraph$bindings()
+  bindings <- causalGraph$bindings()
   errors   <- character(0)
 
   for (nodeName in names(bindings)) {
@@ -48,7 +48,7 @@ resolvePhenotypes <- function(omopCausalGraph) {
       )
 
       if (!is.null(resolvedBinding)) {
-        omopCausalGraph$bindPhenotypeImpl(nodeName, alias, resolvedBinding)
+        causalGraph$bindPhenotypeImpl(nodeName, alias, resolvedBinding)
       }
     }
   }
@@ -57,5 +57,5 @@ resolvePhenotypes <- function(omopCausalGraph) {
     stop(paste(c("Failed to resolve phenotypes:", errors), collapse = "\n  "), call. = FALSE)
   }
 
-  invisible(omopCausalGraph)
+  invisible(causalGraph)
 }

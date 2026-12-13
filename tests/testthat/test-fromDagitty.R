@@ -10,9 +10,9 @@ test_that("errors on non-dagitty input", {
 })
 
 test_that("accepts a dagitty DSL string", {
-  ocg <- fromDagitty("dag { X -> Y }", "Study")
-  expect_s3_class(ocg, "OmopCausalGraph")
-  expect_setequal(ocg$constructs()$name, c("X", "Y"))
+  graph <- fromDagitty("dag { X -> Y }", "Study")
+  expect_s3_class(graph, "CausalGraph")
+  expect_setequal(graph$constructs()$name, c("X", "Y"))
 })
 
 test_that("errors on invalid name", {
@@ -23,28 +23,28 @@ test_that("errors on invalid name", {
 
 # ---- Return type -------------------------------------------------------------
 
-test_that("returns an OmopCausalGraph", {
-  expect_s3_class(fromDagitty(basicDagitty(), "Study"), "OmopCausalGraph")
+test_that("returns a CausalGraph", {
+  expect_s3_class(fromDagitty(basicDagitty(), "Study"), "CausalGraph")
 })
 
 # ---- Nodes ------------------------------------------------------------------
 
 test_that("all nodes are imported", {
-  ocg <- fromDagitty(basicDagitty(), "Study")
-  expect_setequal(ocg$constructs()$name, c("X", "Y", "Z"))
+  graph <- fromDagitty(basicDagitty(), "Study")
+  expect_setequal(graph$constructs()$name, c("X", "Y", "Z"))
 })
 
 test_that("conceptId and domain are NA for all imported nodes", {
-  ocg <- fromDagitty(basicDagitty(), "Study")
-  expect_true(all(is.na(ocg$constructs()$conceptId)))
-  expect_true(all(is.na(ocg$constructs()$domain)))
+  graph <- fromDagitty(basicDagitty(), "Study")
+  expect_true(all(is.na(graph$constructs()$conceptId)))
+  expect_true(all(is.na(graph$constructs()$domain)))
 })
 
 # ---- Edges ------------------------------------------------------------------
 
 test_that("directed edges are imported", {
-  ocg   <- fromDagitty(basicDagitty(), "Study")
-  edges <- ocg$edges()
+  graph   <- fromDagitty(basicDagitty(), "Study")
+  edges <- graph$edges()
   expect_equal(nrow(edges), 3L)
   expect_true(any(edges$cause == "Z" & edges$effect == "X"))
   expect_true(any(edges$cause == "Z" & edges$effect == "Y"))
@@ -53,66 +53,66 @@ test_that("directed edges are imported", {
 
 test_that("non-directed edges are dropped", {
   g   <- dagitty::dagitty("mag { X <-> Y; X -> Z }")
-  ocg <- fromDagitty(g, "Study")
-  expect_equal(nrow(ocg$edges()), 1L)
-  expect_equal(ocg$edges()$cause[1],  "X")
-  expect_equal(ocg$edges()$effect[1], "Z")
+  graph <- fromDagitty(g, "Study")
+  expect_equal(nrow(graph$edges()), 1L)
+  expect_equal(graph$edges()$cause[1],  "X")
+  expect_equal(graph$edges()$effect[1], "Z")
 })
 
 test_that("edge evidence is NA", {
-  ocg <- fromDagitty(basicDagitty(), "Study")
-  expect_true(all(is.na(ocg$edges()$evidence)))
+  graph <- fromDagitty(basicDagitty(), "Study")
+  expect_true(all(is.na(graph$edges()$evidence)))
 })
 
 # ---- Roles ------------------------------------------------------------------
 
 test_that("exposure role is imported", {
-  ocg   <- fromDagitty(basicDagitty(), "Study")
-  roles <- ocg$roles()
+  graph   <- fromDagitty(basicDagitty(), "Study")
+  roles <- graph$roles()
   expect_true("X" %in% roles$node[roles$role == "exposure"])
 })
 
 test_that("outcome role is imported", {
-  ocg   <- fromDagitty(basicDagitty(), "Study")
-  roles <- ocg$roles()
+  graph   <- fromDagitty(basicDagitty(), "Study")
+  roles <- graph$roles()
   expect_true("Y" %in% roles$node[roles$role == "outcome"])
 })
 
 test_that("latent is imported as unobserved", {
   g   <- dagitty::dagitty("dag { U [latent]; U -> X; U -> Y; X -> Y }")
-  ocg <- fromDagitty(g, "Study")
-  expect_true("U" %in% ocg$roles()$node[ocg$roles()$role == "unobserved"])
+  graph <- fromDagitty(g, "Study")
+  expect_true("U" %in% graph$roles()$node[graph$roles()$role == "unobserved"])
 })
 
 test_that("adjusted role is imported", {
   g   <- dagitty::dagitty("dag { C [adjusted]; X [exposure]; Y [outcome]; C -> X; C -> Y; X -> Y }")
-  ocg <- fromDagitty(g, "Study")
-  expect_true("C" %in% ocg$roles()$node[ocg$roles()$role == "adjusted"])
+  graph <- fromDagitty(g, "Study")
+  expect_true("C" %in% graph$roles()$node[graph$roles()$role == "adjusted"])
 })
 
 test_that("selected role is imported", {
   g   <- dagitty::dagitty("dag { C [selected]; X [exposure]; Y [outcome]; C -> X; C -> Y; X -> Y }")
-  ocg <- fromDagitty(g, "Study")
-  expect_true("C" %in% ocg$roles()$node[ocg$roles()$role == "selected"])
+  graph <- fromDagitty(g, "Study")
+  expect_true("C" %in% graph$roles()$node[graph$roles()$role == "selected"])
 })
 
 test_that("selected role is found alongside other node attributes", {
   g   <- dagitty::dagitty('dag { "A B" [pos="0.1,0.2",selected]; X -> "A B" }')
-  ocg <- fromDagitty(g, "Study")
-  expect_true("A B" %in% ocg$roles()$node[ocg$roles()$role == "selected"])
+  graph <- fromDagitty(g, "Study")
+  expect_true("A B" %in% graph$roles()$node[graph$roles()$role == "selected"])
 })
 
 test_that("nodes without a role have no entry in roles()", {
-  ocg   <- fromDagitty(basicDagitty(), "Study")
-  roles <- ocg$roles()
+  graph   <- fromDagitty(basicDagitty(), "Study")
+  roles <- graph$roles()
   expect_false("Z" %in% roles$node)
 })
 
 # ---- Dagitty round-trip consistency -----------------------------------------
 
 test_that("resulting dagittyGraph() reflects exposure and outcome", {
-  ocg <- fromDagitty(basicDagitty(), "Study")
-  g   <- ocg$dagittyGraph()
+  graph <- fromDagitty(basicDagitty(), "Study")
+  g   <- graph$dagittyGraph()
   expect_true("X" %in% dagitty::exposures(g))
   expect_true("Y" %in% dagitty::outcomes(g))
 })
@@ -120,9 +120,9 @@ test_that("resulting dagittyGraph() reflects exposure and outcome", {
 # ---- Metadata ---------------------------------------------------------------
 
 test_that("metadata fields are stored correctly", {
-  ocg  <- fromDagitty(basicDagitty(), "My Study",
+  graph  <- fromDagitty(basicDagitty(), "My Study",
                       version = "1.2.3", author = "Smith J", orcid = "0000-0001-2345-6789")
-  meta <- ocg$metadata()
+  meta <- graph$metadata()
   expect_equal(meta$name,    "My Study")
   expect_equal(meta$version, "1.2.3")
   expect_equal(meta$author,  "Smith J")
@@ -130,24 +130,24 @@ test_that("metadata fields are stored correctly", {
 })
 
 test_that("name is reflected in the public name field", {
-  ocg <- fromDagitty(basicDagitty(), "Named Study")
-  expect_equal(ocg$name, "Named Study")
+  graph <- fromDagitty(basicDagitty(), "Named Study")
+  expect_equal(graph$name, "Named Study")
 })
 
 # ---- Edge cases -------------------------------------------------------------
 
-test_that("empty dagitty graph produces a valid empty OmopCausalGraph", {
-  ocg <- fromDagitty(dagitty::dagitty("dag { }"), "Empty")
-  expect_equal(nrow(ocg$constructs()), 0L)
-  expect_equal(nrow(ocg$edges()),      0L)
-  expect_equal(nrow(ocg$roles()),      0L)
+test_that("empty dagitty graph produces a valid empty CausalGraph", {
+  graph <- fromDagitty(dagitty::dagitty("dag { }"), "Empty")
+  expect_equal(nrow(graph$constructs()), 0L)
+  expect_equal(nrow(graph$edges()),      0L)
+  expect_equal(nrow(graph$roles()),      0L)
 })
 
 test_that("graph with no edges imports nodes only", {
   g   <- dagitty::dagitty("dag { A; B; C }")
-  ocg <- fromDagitty(g, "Study")
-  expect_equal(nrow(ocg$constructs()), 3L)
-  expect_equal(nrow(ocg$edges()),      0L)
+  graph <- fromDagitty(g, "Study")
+  expect_equal(nrow(graph$constructs()), 3L)
+  expect_equal(nrow(graph$edges()),      0L)
 })
 
 test_that("position metadata from dagitty.io is stripped", {
@@ -156,16 +156,16 @@ test_that("position metadata from dagitty.io is stripped", {
     Y [outcome,pos="0.8,0.5"]
     Z [pos="0.5,0.1"]
     Z -> X; Z -> Y; X -> Y }'
-  ocg <- fromDagitty(dagStr, "Study")
-  expect_setequal(ocg$constructs()$name, c("X", "Y", "Z"))
-  expect_true("X" %in% ocg$roles()$node[ocg$roles()$role == "exposure"])
-  expect_true("Y" %in% ocg$roles()$node[ocg$roles()$role == "outcome"])
-  expect_equal(nrow(ocg$edges()), 3L)
+  graph <- fromDagitty(dagStr, "Study")
+  expect_setequal(graph$constructs()$name, c("X", "Y", "Z"))
+  expect_true("X" %in% graph$roles()$node[graph$roles()$role == "exposure"])
+  expect_true("Y" %in% graph$roles()$node[graph$roles()$role == "outcome"])
+  expect_equal(nrow(graph$edges()), 3L)
 })
 
 test_that("reserved tokens inside quoted node names are sanitized", {
-  ocg <- fromDagitty('dag { "A--B" -> "C/D" }', "Study")
-  expect_setequal(ocg$constructs()$name, c("A-B", "C-D"))
-  expect_equal(ocg$edges()$cause,  "A-B")
-  expect_equal(ocg$edges()$effect, "C-D")
+  graph <- fromDagitty('dag { "A--B" -> "C/D" }', "Study")
+  expect_setequal(graph$constructs()$name, c("A-B", "C-D"))
+  expect_equal(graph$edges()$cause,  "A-B")
+  expect_equal(graph$edges()$effect, "C-D")
 })

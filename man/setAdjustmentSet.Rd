@@ -4,10 +4,10 @@
 \alias{setAdjustmentSet}
 \title{Record the chosen minimal adjustment set for an exposure-outcome pair}
 \usage{
-setAdjustmentSet(omopCausalGraph, exposure, outcome, index)
+setAdjustmentSet(causalGraph, exposure, outcome, index)
 }
 \arguments{
-\item{omopCausalGraph}{An \code{OmopCausalGraph} object.}
+\item{causalGraph}{A \code{CausalGraph} object.}
 
 \item{exposure}{Name of the exposure node.}
 
@@ -18,28 +18,28 @@ setAdjustmentSet(omopCausalGraph, exposure, outcome, index)
 set (valid when exposure and outcome are d-separated).}
 }
 \value{
-\code{omopCausalGraph}, invisibly.
+\code{causalGraph}, invisibly.
 }
 \description{
 Recomputes the available minimal adjustment sets for the given pair and
 records the analyst's choice by index. Must be called for every
-exposure-outcome pair before \code{executeOmopCausalGraphPhenotypes()}.
+exposure-outcome pair before \code{executeCausalGraphPhenotypes()}.
 }
 \examples{
-omopCausalGraph <- emptyOmopCausalGraph("Example")
-omopCausalGraph <- addNode(omopCausalGraph, "Confounder", 1L, "Condition")
-omopCausalGraph <- addNode(omopCausalGraph, "Exposure",   2L, "Drug")
-omopCausalGraph <- addNode(omopCausalGraph, "Outcome",    3L, "Condition")
-omopCausalGraph <- addCausal(omopCausalGraph, "Confounder", c("Exposure", "Outcome"))
-omopCausalGraph <- addCausal(omopCausalGraph, "Exposure",  "Outcome")
-omopCausalGraph <- setExposure(omopCausalGraph, "Exposure")
-omopCausalGraph <- setOutcome(omopCausalGraph,  "Outcome")
-omopCausalGraph <- setAdjustmentSet(omopCausalGraph, "Exposure", "Outcome", index = 1L)
+causalGraph <- emptyCausalGraph("Example")
+causalGraph <- addNode(causalGraph, "Confounder", 1L, "Condition")
+causalGraph <- addNode(causalGraph, "Exposure",   2L, "Drug")
+causalGraph <- addNode(causalGraph, "Outcome",    3L, "Condition")
+causalGraph <- addCausal(causalGraph, "Confounder", c("Exposure", "Outcome"))
+causalGraph <- addCausal(causalGraph, "Exposure",  "Outcome")
+causalGraph <- setExposure(causalGraph, "Exposure")
+causalGraph <- setOutcome(causalGraph,  "Outcome")
+causalGraph <- setAdjustmentSet(causalGraph, "Exposure", "Outcome", index = 1L)
 
 }
 \seealso{
 Other analytics:
 \code{\link[=getMinimalAdjustmentSet]{getMinimalAdjustmentSet()}},
-\code{\link[=plotOmopCausalGraph]{plotOmopCausalGraph()}}
+\code{\link[=plotCausalGraph]{plotCausalGraph()}}
 }
 \concept{analytics}

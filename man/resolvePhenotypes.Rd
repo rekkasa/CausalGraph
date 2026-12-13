@@ -4,13 +4,13 @@
 \alias{resolvePhenotypes}
 \title{Resolve PhenotypeLibrary reference bindings}
 \usage{
-resolvePhenotypes(omopCausalGraph)
+resolvePhenotypes(causalGraph)
 }
 \arguments{
-\item{omopCausalGraph}{An \code{OmopCausalGraph} object.}
+\item{causalGraph}{A \code{CausalGraph} object.}
 }
 \value{
-\code{omopCausalGraph}, invisibly.
+\code{causalGraph}, invisibly.
 }
 \description{
 Fetches all \code{PhenotypeLibrary} bindings that are still in reference mode
@@ -26,7 +26,7 @@ reported together after attempting all bindings.
 }
 \examples{
 \dontrun{
-omopCausalGraph <- resolvePhenotypes(omopCausalGraph)
+causalGraph <- resolvePhenotypes(causalGraph)
 }
 
 }

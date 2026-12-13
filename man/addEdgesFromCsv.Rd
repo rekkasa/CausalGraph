@@ -4,15 +4,15 @@
 \alias{addEdgesFromCsv}
 \title{Bulk-add directed edges from a CSV file}
 \usage{
-addEdgesFromCsv(omopCausalGraph, path)
+addEdgesFromCsv(causalGraph, path)
 }
 \arguments{
-\item{omopCausalGraph}{An \code{OmopCausalGraph} object.}
+\item{causalGraph}{A \code{CausalGraph} object.}
 
 \item{path}{Path to the CSV file.}
 }
 \value{
-\code{omopCausalGraph}, invisibly.
+\code{causalGraph}, invisibly.
 }
 \description{
 Reads a CSV and adds all rows as directed edges. Uses all-or-nothing
@@ -22,9 +22,9 @@ Required columns: \code{cause}, \code{effect}. Optional column: \code{evidence}.
 }
 \examples{
 \dontrun{
-omopCausalGraph <- emptyOmopCausalGraph("Example")
-omopCausalGraph <- addNodesFromCsv(omopCausalGraph, "nodes.csv")
-omopCausalGraph <- addEdgesFromCsv(omopCausalGraph, "edges.csv")
+causalGraph <- emptyCausalGraph("Example")
+causalGraph <- addNodesFromCsv(causalGraph, "nodes.csv")
+causalGraph <- addEdgesFromCsv(causalGraph, "edges.csv")
 }
 
 }
@@ -33,7 +33,7 @@ Other construction:
 \code{\link[=addCausal]{addCausal()}},
 \code{\link[=addNode]{addNode()}},
 \code{\link[=addNodesFromCsv]{addNodesFromCsv()}},
-\code{\link[=emptyOmopCausalGraph]{emptyOmopCausalGraph()}},
+\code{\link[=emptyCausalGraph]{emptyCausalGraph()}},
 \code{\link[=fromDagitty]{fromDagitty()}}
 }
 \concept{construction}

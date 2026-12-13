@@ -4,15 +4,15 @@
 \alias{addNodesFromCsv}
 \title{Bulk-add construct nodes from a CSV file}
 \usage{
-addNodesFromCsv(omopCausalGraph, path)
+addNodesFromCsv(causalGraph, path)
 }
 \arguments{
-\item{omopCausalGraph}{An \code{OmopCausalGraph} object.}
+\item{causalGraph}{A \code{CausalGraph} object.}
 
 \item{path}{Path to the CSV file.}
 }
 \value{
-\code{omopCausalGraph}, invisibly.
+\code{causalGraph}, invisibly.
 }
 \description{
 Reads a CSV file and adds all rows as nodes to the DAG. Uses all-or-nothing
@@ -24,8 +24,8 @@ missing or blank \code{conceptId} is stored as \code{NA_integer_}, matching
 }
 \examples{
 \dontrun{
-omopCausalGraph <- emptyOmopCausalGraph("Example")
-omopCausalGraph <- addNodesFromCsv(omopCausalGraph, "nodes.csv")
+causalGraph <- emptyCausalGraph("Example")
+causalGraph <- addNodesFromCsv(causalGraph, "nodes.csv")
 }
 
 }
@@ -34,7 +34,7 @@ Other construction:
 \code{\link[=addCausal]{addCausal()}},
 \code{\link[=addEdgesFromCsv]{addEdgesFromCsv()}},
 \code{\link[=addNode]{addNode()}},
-\code{\link[=emptyOmopCausalGraph]{emptyOmopCausalGraph()}},
+\code{\link[=emptyCausalGraph]{emptyCausalGraph()}},
 \code{\link[=fromDagitty]{fromDagitty()}}
 }
 \concept{construction}

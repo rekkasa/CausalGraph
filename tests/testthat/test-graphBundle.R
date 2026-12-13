@@ -1,80 +1,80 @@
 make_bundle_test_graph <- function() {
-  omopCausalGraph <- emptyOmopCausalGraph(
+  causalGraph <- emptyCausalGraph(
     name        = "Bundle test study",
     version     = "2.3.4",
     description = "A graph used by bundle tests",
     author      = "Study team",
     orcid       = "0000-0002-1825-0097"
   )
-  omopCausalGraph <- addNode(
-    omopCausalGraph, "Confounder", 1L, "Condition"
+  causalGraph <- addNode(
+    causalGraph, "Confounder", 1L, "Condition"
   )
-  omopCausalGraph <- addNode(
-    omopCausalGraph, "Exposure", 2L, "Drug"
+  causalGraph <- addNode(
+    causalGraph, "Exposure", 2L, "Drug"
   )
-  omopCausalGraph <- addNode(
-    omopCausalGraph, "Outcome", 3L, "Condition"
+  causalGraph <- addNode(
+    causalGraph, "Outcome", 3L, "Condition"
   )
-  omopCausalGraph <- addNode(
-    omopCausalGraph, "Selection", 4L, "Observation"
+  causalGraph <- addNode(
+    causalGraph, "Selection", 4L, "Observation"
   )
-  omopCausalGraph <- addNode(omopCausalGraph, "Latent")
-  omopCausalGraph <- addNode(omopCausalGraph, "Exposure B")
-  omopCausalGraph <- addNode(omopCausalGraph, "Outcome B")
-  omopCausalGraph <- addCausal(
-    omopCausalGraph,
+  causalGraph <- addNode(causalGraph, "Latent")
+  causalGraph <- addNode(causalGraph, "Exposure B")
+  causalGraph <- addNode(causalGraph, "Outcome B")
+  causalGraph <- addCausal(
+    causalGraph,
     cause  = "Confounder",
     effect = c("Exposure", "Outcome"),
     evidence = "Assumed common cause"
   )
-  omopCausalGraph <- addCausal(
-    omopCausalGraph, cause = "Exposure", effect = "Outcome"
+  causalGraph <- addCausal(
+    causalGraph, cause = "Exposure", effect = "Outcome"
   )
-  omopCausalGraph <- addCausal(
-    omopCausalGraph,
+  causalGraph <- addCausal(
+    causalGraph,
     cause  = c("Exposure", "Outcome"),
     effect = "Selection"
   )
-  omopCausalGraph <- setExposure(
-    omopCausalGraph, c("Exposure", "Exposure B")
+  causalGraph <- setExposure(
+    causalGraph, c("Exposure", "Exposure B")
   )
-  omopCausalGraph <- setOutcome(
-    omopCausalGraph, c("Outcome", "Outcome B")
+  causalGraph <- setOutcome(
+    causalGraph, c("Outcome", "Outcome B")
   )
-  omopCausalGraph <- setUnobserved(omopCausalGraph, "Latent")
-  omopCausalGraph <- setAdjustmentSet(
-    omopCausalGraph, exposure = "Exposure", outcome = "Outcome",
+  causalGraph <- setUnobserved(causalGraph, "Latent")
+  causalGraph <- setAdjustmentSet(
+    causalGraph, exposure = "Exposure", outcome = "Outcome",
     index = 1L
   )
-  omopCausalGraph <- setAdjusted(omopCausalGraph, "Confounder")
-  omopCausalGraph <- setSelected(omopCausalGraph, "Selection")
-  omopCausalGraph$setAdjustmentSetImpl(
+  causalGraph <- setAdjusted(causalGraph, "Confounder")
+  causalGraph <- setSelected(causalGraph, "Selection")
+  causalGraph$setAdjustmentSetImpl(
     "Exposure B__Outcome B", 0L, character(0)
   )
 
   exampleJson <- '{"ConceptSets":[],"PrimaryCriteria":{"CriteriaList":[]}}'
   caprJson    <- '{"ConceptSets":[],"PrimaryCriteria":{"CriteriaList":[]}}'
-  omopCausalGraph <- bindPhenotype(
-    omopCausalGraph, "Exposure", type = "atlasJson",
+  causalGraph <- bindPhenotype(
+    causalGraph, "Exposure", type = "atlasJson",
     definition = exampleJson
   )
-  omopCausalGraph <- bindPhenotype(
-    omopCausalGraph, "Exposure", type = "atlasJson",
+  causalGraph <- bindPhenotype(
+    causalGraph, "Exposure", type = "atlasJson",
     definition = exampleJson, alias = "v2"
   )
-  omopCausalGraph <- bindPhenotype(
-    omopCausalGraph, "Exposure", type = "PhenotypeLibrary",
+  causalGraph <- bindPhenotype(
+    causalGraph, "Exposure", type = "PhenotypeLibrary",
     definition = list(
       phenotypeId = 42L,
       commitHash  = paste(rep("a", 40), collapse = "")
     ),
     alias = "library"
   )
-  omopCausalGraph <- bindPhenotype(
-    omopCausalGraph, "Outcome", type = "atlasJson",
+  causalGraph <- bindPhenotype(
+    causalGraph, "Outcome", type = "atlasJson",
     definition = exampleJson
   )
-  omopCausalGraph$bindPhenotypeImpl(
+  causalGraph$bindPhenotypeImpl(
     "Outcome",
     "resolved-library",
     list(
@@ -84,29 +84,29 @@ make_bundle_test_graph <- function() {
       repo        = "OHDSI/PhenotypeLibrary",
       resolved    = TRUE,
       json        = exampleJson,
-      sha256      = OmopCausalGraph:::.sha256Text(exampleJson)
+      sha256      = CausalGraph:::.sha256Text(exampleJson)
     )
   )
-  omopCausalGraph <- setActiveBinding(
-    omopCausalGraph, "Outcome", alias = "resolved-library"
+  causalGraph <- setActiveBinding(
+    causalGraph, "Outcome", alias = "resolved-library"
   )
-  omopCausalGraph <- bindPhenotype(
-    omopCausalGraph, "Confounder", type = "demographics",
+  causalGraph <- bindPhenotype(
+    causalGraph, "Confounder", type = "demographics",
     definition = "year_of_birth"
   )
-  omopCausalGraph$bindPhenotypeImpl(
+  causalGraph$bindPhenotypeImpl(
     "Selection",
     "capr",
     list(
       type   = "capr",
       json   = caprJson,
-      sha256 = OmopCausalGraph:::.sha256Text(caprJson)
+      sha256 = CausalGraph:::.sha256Text(caprJson)
     )
   )
-  omopCausalGraph <- setActiveBinding(
-    omopCausalGraph, "Exposure", alias = "v2"
+  causalGraph <- setActiveBinding(
+    causalGraph, "Exposure", alias = "v2"
   )
-  omopCausalGraph
+  causalGraph
 }
 
 make_bundle_fixture <- function(graph = make_bundle_test_graph(),
@@ -140,9 +140,9 @@ read_bundle_document <- function(path) {
 }
 
 write_bundle_document <- function(path, document) {
-  text <- OmopCausalGraph:::.toBundleFileText(document)
+  text <- CausalGraph:::.toBundleFileText(document)
   writeBin(charToRaw(enc2utf8(text)), path)
-  OmopCausalGraph:::.sha256Text(text)
+  CausalGraph:::.sha256Text(text)
 }
 
 rewrite_causal_document <- function(bundleDirectory, mutator) {
@@ -169,7 +169,7 @@ rewrite_companion_document <- function(bundleDirectory, companion, mutator) {
 
 test_that("companion schemas match package-owned vocabularies", {
   phenotypesSchema <- jsonlite::read_json(
-    OmopCausalGraph:::.bundleSchemaPath("phenotypes-v1.schema.json"),
+    CausalGraph:::.bundleSchemaPath("phenotypes-v1.schema.json"),
     simplifyVector = FALSE
   )
   demographicsValues <- phenotypesSchema[["$defs"]][[
@@ -177,11 +177,11 @@ test_that("companion schemas match package-owned vocabularies", {
   ]][["properties"]][["column"]][["enum"]]
   expect_setequal(
     unlist(demographicsValues, use.names = FALSE),
-    OmopCausalGraph:::.demographicsColumns
+    CausalGraph:::.demographicsColumns
   )
 
   packageStateSchema <- jsonlite::read_json(
-    OmopCausalGraph:::.bundleSchemaPath("package-state-v1.schema.json"),
+    CausalGraph:::.bundleSchemaPath("package-state-v1.schema.json"),
     simplifyVector = FALSE
   )
   domainValues <- packageStateSchema[["$defs"]][["node"]][[
@@ -189,7 +189,7 @@ test_that("companion schemas match package-owned vocabularies", {
   ]][["domain"]][["enum"]]
   expect_setequal(
     unlist(domainValues, use.names = FALSE),
-    OmopCausalGraph:::omop_domains
+    CausalGraph:::omop_domains
   )
 })
 
@@ -215,17 +215,17 @@ test_that("export writes three schema-valid, cross-linked documents", {
   phenotypesDocument  <- read_bundle_document(paths$phenotypes)
   packageStateDocument <- read_bundle_document(paths$state)
 
-  expect_no_error(OmopCausalGraph:::.validateBundleSchema(
+  expect_no_error(CausalGraph:::.validateBundleSchema(
     causalDocument,
     "causaljson-0.2.schema.json",
     "CausalJSON document"
   ))
-  expect_no_error(OmopCausalGraph:::.validateBundleSchema(
+  expect_no_error(CausalGraph:::.validateBundleSchema(
     phenotypesDocument,
     "phenotypes-v1.schema.json",
     "phenotypes document"
   ))
-  expect_no_error(OmopCausalGraph:::.validateBundleSchema(
+  expect_no_error(CausalGraph:::.validateBundleSchema(
     packageStateDocument,
     "package-state-v1.schema.json",
     "package-state document"
@@ -252,7 +252,7 @@ test_that("export writes three schema-valid, cross-linked documents", {
   )
   expect_true(causalDocument$nodes[[5]]$unmeasured)
 
-  causalHash <- OmopCausalGraph:::.sha256File(paths$causal)
+  causalHash <- CausalGraph:::.sha256File(paths$causal)
   expect_identical(
     phenotypesDocument$causalJson$sha256,
     causalHash
@@ -265,6 +265,7 @@ test_that("export writes three schema-valid, cross-linked documents", {
     phenotypesDocument$causalJson$file,
     "test-bundle.causal.json"
   )
+  expect_identical(packageStateDocument$package$name, "CausalGraph")
   expect_identical(packageStateDocument$study$version, "2.3.4")
   expect_identical(
     length(phenotypesDocument$bindings),
@@ -284,7 +285,7 @@ test_that("round-trip preserves all graph state", {
   bundle    <- make_bundle_fixture(graph)
   restored  <- importGraphBundle(bundle)
 
-  expect_s3_class(restored, "OmopCausalGraph")
+  expect_s3_class(restored, "CausalGraph")
   expect_equal(restored$constructs(), graph$constructs())
   expect_equal(restored$edges(), graph$edges())
   expect_equal(restored$roles(), graph$roles())
@@ -304,6 +305,24 @@ test_that("round-trip preserves all graph state", {
     as.numeric(graph$metadata()$created),
     tolerance = 1.0
   )
+})
+
+test_that("version 1 bundles written before the package rename still import", {
+	graph <- make_bundle_test_graph()
+	bundle <- make_bundle_fixture(graph)
+	rewrite_companion_document(
+		bundleDirectory = bundle,
+		companion = "state",
+		mutator = function(document) {
+			document$package$name <- paste0("Omop", document$package$name)
+			document
+		}
+	)
+
+	restored <- importGraphBundle(directory = bundle)
+	expect_s3_class(restored, "CausalGraph")
+	expect_identical(restored$bindings(), graph$bindings())
+	expect_identical(restored$nodeIds(), graph$nodeIds())
 })
 
 test_that("node IDs and CausalJSON bytes are stable across re-export", {
@@ -334,13 +353,13 @@ test_that("node IDs and CausalJSON bytes are stable across re-export", {
   expect_identical(firstBytes, secondBytes)
   expect_identical(restored$nodeIds(), graph$nodeIds())
   expect_identical(
-    OmopCausalGraph:::.sha256File(secondPaths$causal),
-    OmopCausalGraph:::.sha256File(firstPaths$causal)
+    CausalGraph:::.sha256File(secondPaths$causal),
+    CausalGraph:::.sha256File(firstPaths$causal)
   )
 })
 
 test_that("empty graphs and unbound nodes round-trip", {
-  graph <- emptyOmopCausalGraph(
+  graph <- emptyCausalGraph(
     name        = "Empty study",
     description = "No constructs yet",
     author      = "Nobody in particular"
@@ -362,7 +381,7 @@ test_that("empty graphs and unbound nodes round-trip", {
 })
 
 test_that("special-character labels keep exact text and safe IDs", {
-  graph <- emptyOmopCausalGraph(
+  graph <- emptyCausalGraph(
     name        = "Special labels",
     description = "Label handling",
     author      = "Tester"
@@ -391,7 +410,7 @@ test_that("special-character labels keep exact text and safe IDs", {
 })
 
 test_that("publication metadata can be supplied explicitly", {
-  graph <- emptyOmopCausalGraph("Metadata study")
+  graph <- emptyCausalGraph("Metadata study")
   graph <- addNode(graph, "ExposureB", 1L, "Drug")
   graph <- addNode(graph, "OutcomeB", 2L, "Condition")
   graph <- addCausal(graph, "ExposureB", "OutcomeB")
@@ -445,7 +464,7 @@ test_that("publication metadata can be supplied explicitly", {
 })
 
 test_that("export requires explicit missing publication metadata", {
-  graph <- emptyOmopCausalGraph("No publication metadata")
+  graph <- emptyCausalGraph("No publication metadata")
   destination <- withr::local_tempdir()
 
   expect_error(
@@ -453,7 +472,7 @@ test_that("export requires explicit missing publication metadata", {
     "description.*authors.*license"
   )
 
-  graphWithStudyMetadata <- emptyOmopCausalGraph(
+  graphWithStudyMetadata <- emptyCausalGraph(
     "Has study metadata",
     description = "Study description",
     author      = "Author"
@@ -466,7 +485,7 @@ test_that("export requires explicit missing publication metadata", {
     ),
     "license"
   )
-  graphWithoutAuthor <- emptyOmopCausalGraph(
+  graphWithoutAuthor <- emptyCausalGraph(
     "No author",
     description = "Study description"
   )
@@ -482,7 +501,7 @@ test_that("export requires explicit missing publication metadata", {
 })
 
 test_that("slug, licence and destination inputs are validated", {
-  graph <- emptyOmopCausalGraph(
+  graph <- emptyCausalGraph(
     "Validated inputs",
     description = "Description",
     author      = "Author"
@@ -531,7 +550,7 @@ test_that("slug, licence and destination inputs are validated", {
 })
 
 test_that("structured authors are validated", {
-  graph <- emptyOmopCausalGraph(
+  graph <- emptyCausalGraph(
     "Author validation",
     description = "Description",
     author      = "Author"
@@ -587,7 +606,7 @@ test_that("structured authors are validated", {
 
   expect_error(
     exportGraphBundle(
-      emptyOmopCausalGraph(
+      emptyCausalGraph(
         "ORCID only",
         description = "Description",
         orcid       = "0000-0002-1825-0097"

@@ -2,12 +2,12 @@
 % Please edit documentation in R/AddNode.R
 \name{addNode}
 \alias{addNode}
-\title{Add a construct node to an OmopCausalGraph}
+\title{Add a construct node to a CausalGraph}
 \usage{
-addNode(omopCausalGraph, name, conceptId = NA_integer_, domain = NA_character_)
+addNode(causalGraph, name, conceptId = NA_integer_, domain = NA_character_)
 }
 \arguments{
-\item{omopCausalGraph}{An \code{OmopCausalGraph} object.}
+\item{causalGraph}{A \code{CausalGraph} object.}
 
 \item{name}{Node name (character scalar, must be unique within the DAG).}
 
@@ -18,7 +18,7 @@ coercible). Defaults to \code{NA_integer_}.}
 \code{omop_domains} vector if supplied.}
 }
 \value{
-\code{omopCausalGraph}, invisibly.
+\code{causalGraph}, invisibly.
 }
 \description{
 Adds a single construct node. An OMOP Standard Concept ID is optional: pass
@@ -28,14 +28,14 @@ validated against the bundled \code{omop_domains} internal vector; pass \code{NA
 leave it unspecified.
 }
 \examples{
-omopCausalGraph <- emptyOmopCausalGraph("Example")
-omopCausalGraph <- addNode(
-  omopCausalGraph,
+causalGraph <- emptyCausalGraph("Example")
+causalGraph <- addNode(
+  causalGraph,
   "Hypertension",
   conceptId = 320128L,
   domain = "Condition"
 )
-omopCausalGraph <- addNode(omopCausalGraph, "Unanchored")
+causalGraph <- addNode(causalGraph, "Unanchored")
 
 }
 \seealso{
@@ -43,7 +43,7 @@ Other construction:
 \code{\link[=addCausal]{addCausal()}},
 \code{\link[=addEdgesFromCsv]{addEdgesFromCsv()}},
 \code{\link[=addNodesFromCsv]{addNodesFromCsv()}},
-\code{\link[=emptyOmopCausalGraph]{emptyOmopCausalGraph()}},
+\code{\link[=emptyCausalGraph]{emptyCausalGraph()}},
 \code{\link[=fromDagitty]{fromDagitty()}}
 }
 \concept{construction}

@@ -58,7 +58,7 @@ rebuildDagitty <- function(nodesData, edgesData, rolesData) {
     sprintf('"%s"', name)
   }
 
-  omopCausalGraphParts <- character(0)
+  causalGraphParts <- character(0)
 
   for (i in seq_len(nrow(nodesData))) {
     nodeName  <- nodesData$name[i]
@@ -73,19 +73,19 @@ rebuildDagitty <- function(nodesData, edgesData, rolesData) {
 
     qName <- quoteName(nodeName)
     if (length(roleAttrs) > 0) {
-      omopCausalGraphParts <- c(omopCausalGraphParts, sprintf("%s [%s]", qName, paste(roleAttrs, collapse = ", ")))
+      causalGraphParts <- c(causalGraphParts, sprintf("%s [%s]", qName, paste(roleAttrs, collapse = ", ")))
     } else {
-      omopCausalGraphParts <- c(omopCausalGraphParts, qName)
+      causalGraphParts <- c(causalGraphParts, qName)
     }
   }
 
   if (nrow(edgesData) > 0) {
     for (i in seq_len(nrow(edgesData))) {
-      omopCausalGraphParts <- c(omopCausalGraphParts,
+      causalGraphParts <- c(causalGraphParts,
         sprintf("%s -> %s", quoteName(edgesData$cause[i]), quoteName(edgesData$effect[i])))
     }
   }
 
-  omopCausalGraphDsl <- sprintf("dag { %s }", paste(omopCausalGraphParts, collapse = "; "))
-  dagitty::dagitty(omopCausalGraphDsl)
+  causalGraphDsl <- sprintf("dag { %s }", paste(causalGraphParts, collapse = "; "))
+  dagitty::dagitty(causalGraphDsl)
 }

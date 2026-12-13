@@ -5,7 +5,7 @@
 \title{Bind a phenotype definition to a DAG node}
 \usage{
 bindPhenotype(
-  omopCausalGraph,
+  causalGraph,
   node,
   type,
   definition,
@@ -14,7 +14,7 @@ bindPhenotype(
 )
 }
 \arguments{
-\item{omopCausalGraph}{An \code{OmopCausalGraph} object.}
+\item{causalGraph}{A \code{CausalGraph} object.}
 
 \item{node}{Node name (character scalar).}
 
@@ -36,7 +36,7 @@ bindPhenotype(
 fetch and embed the definition from GitHub.}
 }
 \value{
-\code{omopCausalGraph}, invisibly.
+\code{causalGraph}, invisibly.
 }
 \description{
 Attaches an executable phenotype definition to a node. Supported types:
@@ -55,10 +55,10 @@ active. If \code{alias} is supplied, it is registered as a named alternative;
 the active binding is unchanged unless no binding existed before.
 }
 \examples{
-omopCausalGraph <- emptyOmopCausalGraph("Example")
-omopCausalGraph <- addNode(omopCausalGraph, "Exposure", 1L, "Drug")
+causalGraph <- emptyCausalGraph("Example")
+causalGraph <- addNode(causalGraph, "Exposure", 1L, "Drug")
 atlas_json <- '{"ConceptSets":[],"PrimaryCriteria":{"CriteriaList":[]}}'
-omopCausalGraph <- bindPhenotype(omopCausalGraph, "Exposure", type = "atlasJson", definition = atlas_json)
+causalGraph <- bindPhenotype(causalGraph, "Exposure", type = "atlasJson", definition = atlas_json)
 
 }
 \seealso{

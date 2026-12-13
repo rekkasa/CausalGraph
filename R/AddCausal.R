@@ -1,4 +1,4 @@
-#' Add directed causal edge(s) to an OmopCausalGraph
+#' Add directed causal edge(s) to a CausalGraph
 #'
 #' @description
 #' Adds one or more directed edges (`cause -> effect`) to the DAG. Before
@@ -11,27 +11,27 @@
 #' - One side length-1, other side length-n: broadcast (one-to-many / many-to-one).
 #' - Mismatched multi-element vectors: hard error (no Cartesian product).
 #'
-#' @param omopCausalGraph An `OmopCausalGraph` object.
+#' @param causalGraph A `CausalGraph` object.
 #' @param cause Name(s) of the cause node(s).
 #' @param effect Name(s) of the effect node(s).
 #' @param evidence Optional free-text evidence note(s). Recycled to match the
 #'   number of edges if length-1 or `NA`.
 #'
-#' @return `omopCausalGraph`, invisibly.
+#' @return `causalGraph`, invisibly.
 #'
 #' @examples
-#' omopCausalGraph <- emptyOmopCausalGraph("Example")
-#' omopCausalGraph <- addNode(omopCausalGraph, "Confounder", 1L, "Condition")
-#' omopCausalGraph <- addNode(omopCausalGraph, "Exposure",   2L, "Drug")
-#' omopCausalGraph <- addNode(omopCausalGraph, "Outcome",    3L, "Condition")
-#' omopCausalGraph <- addCausal(omopCausalGraph, "Confounder", c("Exposure", "Outcome"))
-#' omopCausalGraph <- addCausal(omopCausalGraph, "Exposure",  "Outcome")
+#' causalGraph <- emptyCausalGraph("Example")
+#' causalGraph <- addNode(causalGraph, "Confounder", 1L, "Condition")
+#' causalGraph <- addNode(causalGraph, "Exposure",   2L, "Drug")
+#' causalGraph <- addNode(causalGraph, "Outcome",    3L, "Condition")
+#' causalGraph <- addCausal(causalGraph, "Confounder", c("Exposure", "Outcome"))
+#' causalGraph <- addCausal(causalGraph, "Exposure",  "Outcome")
 #'
 #' @family construction
 #' @export
-addCausal <- function(omopCausalGraph, cause, effect, evidence = NA_character_) {
-  if (!inherits(omopCausalGraph, "OmopCausalGraph")) {
-    stop("'omopCausalGraph' must be an OmopCausalGraph object.", call. = FALSE)
+addCausal <- function(causalGraph, cause, effect, evidence = NA_character_) {
+  if (!inherits(causalGraph, "CausalGraph")) {
+    stop("'causalGraph' must be a CausalGraph object.", call. = FALSE)
   }
 
   nCause  <- length(cause)
@@ -59,7 +59,7 @@ addCausal <- function(omopCausalGraph, cause, effect, evidence = NA_character_) 
     stop("'evidence' must be length-1 or the same length as the number of edges.", call. = FALSE)
   }
 
-  nodeNames <- omopCausalGraph$constructs()$name
+  nodeNames <- causalGraph$constructs()$name
 
   for (i in seq_len(nEdges)) {
     causeNode    <- cause[i]
@@ -73,13 +73,13 @@ addCausal <- function(omopCausalGraph, cause, effect, evidence = NA_character_) 
       stop(sprintf("Effect node '%s' does not exist in the DAG.", effectNode), call. = FALSE)
     }
 
-    existingEdges <- omopCausalGraph$edges()
+    existingEdges <- causalGraph$edges()
     if (nrow(existingEdges) > 0 &&
         any(existingEdges$cause == causeNode & existingEdges$effect == effectNode)) {
       stop(sprintf("Edge '%s -> %s' already exists.", causeNode, effectNode), call. = FALSE)
     }
 
-    cyclePath <- detectCycle(omopCausalGraph$edges(), causeNode, effectNode)
+    cyclePath <- detectCycle(causalGraph$edges(), causeNode, effectNode)
     if (!is.null(cyclePath)) {
       stop(sprintf(
         "Adding '%s -> %s' would create a cycle: %s.",
@@ -87,8 +87,8 @@ addCausal <- function(omopCausalGraph, cause, effect, evidence = NA_character_) 
       ), call. = FALSE)
     }
 
-    omopCausalGraph$addEdgeImpl(causeNode, effectNode, evidenceNote)
+    causalGraph$addEdgeImpl(causeNode, effectNode, evidenceNote)
   }
 
-  invisible(omopCausalGraph)
+  invisible(causalGraph)
 }

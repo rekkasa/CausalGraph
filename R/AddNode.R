@@ -1,4 +1,4 @@
-#' Add a construct node to an OmopCausalGraph
+#' Add a construct node to a CausalGraph
 #'
 #' @description
 #' Adds a single construct node. An OMOP Standard Concept ID is optional: pass
@@ -7,31 +7,31 @@
 #' validated against the bundled `omop_domains` internal vector; pass `NA` to
 #' leave it unspecified.
 #'
-#' @param omopCausalGraph An `OmopCausalGraph` object.
+#' @param causalGraph A `CausalGraph` object.
 #' @param name Node name (character scalar, must be unique within the DAG).
 #' @param conceptId Optional OMOP Standard Concept ID (positive integer or
 #'   coercible). Defaults to `NA_integer_`.
 #' @param domain OMOP domain string or `NA`. Must be a member of the internal
 #'   `omop_domains` vector if supplied.
 #'
-#' @return `omopCausalGraph`, invisibly.
+#' @return `causalGraph`, invisibly.
 #'
 #' @examples
-#' omopCausalGraph <- emptyOmopCausalGraph("Example")
-#' omopCausalGraph <- addNode(
-#'   omopCausalGraph,
+#' causalGraph <- emptyCausalGraph("Example")
+#' causalGraph <- addNode(
+#'   causalGraph,
 #'   "Hypertension",
 #'   conceptId = 320128L,
 #'   domain = "Condition"
 #' )
-#' omopCausalGraph <- addNode(omopCausalGraph, "Unanchored")
+#' causalGraph <- addNode(causalGraph, "Unanchored")
 #'
 #' @family construction
 #' @export
-addNode <- function(omopCausalGraph, name, conceptId = NA_integer_,
+addNode <- function(causalGraph, name, conceptId = NA_integer_,
                     domain = NA_character_) {
-  if (!inherits(omopCausalGraph, "OmopCausalGraph")) {
-    stop("'omopCausalGraph' must be an OmopCausalGraph object.", call. = FALSE)
+  if (!inherits(causalGraph, "CausalGraph")) {
+    stop("'causalGraph' must be a CausalGraph object.", call. = FALSE)
   }
   if (!is.character(name) || length(name) != 1L || nchar(trimws(name)) == 0L) {
     stop("'name' must be a single non-empty character string.", call. = FALSE)
@@ -49,11 +49,11 @@ addNode <- function(omopCausalGraph, name, conceptId = NA_integer_,
       ), call. = FALSE)
     }
   }
-  existingNodes <- omopCausalGraph$constructs()$name
+  existingNodes <- causalGraph$constructs()$name
   if (name %in% existingNodes) {
     stop(sprintf("Node '%s' already exists in the DAG.", name), call. = FALSE)
   }
 
-  omopCausalGraph$addNodeImpl(name, conceptId, domain)
-  invisible(omopCausalGraph)
+  causalGraph$addNodeImpl(name, conceptId, domain)
+  invisible(causalGraph)
 }

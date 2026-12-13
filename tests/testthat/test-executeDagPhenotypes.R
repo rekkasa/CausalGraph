@@ -3,7 +3,7 @@ skip_if_not_installed("CohortGenerator")
 skip_if_not_installed("DatabaseConnector")
 skip_on_cran()
 
-test_that("executeOmopCausalGraphPhenotypes returns summary with row counts", {
+test_that("executeCausalGraphPhenotypes returns summary with row counts", {
   cd <- Eunomia::getEunomiaConnectionDetails()
 
   # Celecoxib (1118084) -> GI bleed (192671) with age confounder
@@ -43,21 +43,21 @@ test_that("executeOmopCausalGraphPhenotypes returns summary with row counts", {
     "CensorWindow": {}, "cdmVersionRange": ">=5.0.0"
   }'
 
-  omopCausalGraph <- emptyOmopCausalGraph("EunomiaTest")
-  omopCausalGraph <- addNode(omopCausalGraph, "Confounder", 4216316L, "Condition")
-  omopCausalGraph <- addNode(omopCausalGraph, "Exposure",   1118084L,  "Drug")
-  omopCausalGraph <- addNode(omopCausalGraph, "Outcome",    192671L,   "Condition")
-  omopCausalGraph <- addCausal(omopCausalGraph, "Confounder", c("Exposure", "Outcome"))
-  omopCausalGraph <- addCausal(omopCausalGraph, "Exposure",  "Outcome")
-  omopCausalGraph <- setExposure(omopCausalGraph, "Exposure")
-  omopCausalGraph <- setOutcome(omopCausalGraph,  "Outcome")
-  omopCausalGraph <- bindPhenotype(omopCausalGraph, "Exposure",   type = "atlasJson", definition = celecoxib_json)
-  omopCausalGraph <- bindPhenotype(omopCausalGraph, "Outcome",    type = "atlasJson", definition = gi_bleed_json)
-  omopCausalGraph <- bindPhenotype(omopCausalGraph, "Confounder", type = "atlasJson", definition = diclofenac_json)
-  omopCausalGraph <- setAdjustmentSet(omopCausalGraph, "Exposure", "Outcome", index = 1L)
+  causalGraph <- emptyCausalGraph("EunomiaTest")
+  causalGraph <- addNode(causalGraph, "Confounder", 4216316L, "Condition")
+  causalGraph <- addNode(causalGraph, "Exposure",   1118084L,  "Drug")
+  causalGraph <- addNode(causalGraph, "Outcome",    192671L,   "Condition")
+  causalGraph <- addCausal(causalGraph, "Confounder", c("Exposure", "Outcome"))
+  causalGraph <- addCausal(causalGraph, "Exposure",  "Outcome")
+  causalGraph <- setExposure(causalGraph, "Exposure")
+  causalGraph <- setOutcome(causalGraph,  "Outcome")
+  causalGraph <- bindPhenotype(causalGraph, "Exposure",   type = "atlasJson", definition = celecoxib_json)
+  causalGraph <- bindPhenotype(causalGraph, "Outcome",    type = "atlasJson", definition = gi_bleed_json)
+  causalGraph <- bindPhenotype(causalGraph, "Confounder", type = "atlasJson", definition = diclofenac_json)
+  causalGraph <- setAdjustmentSet(causalGraph, "Exposure", "Outcome", index = 1L)
 
-  result <- executeOmopCausalGraphPhenotypes(
-    omopCausalGraph,
+  result <- executeCausalGraphPhenotypes(
+    causalGraph,
     connectionDetails = cd,
     cdmSchema         = "main",
     resultsSchema     = "main",
@@ -70,45 +70,45 @@ test_that("executeOmopCausalGraphPhenotypes returns summary with row counts", {
   expect_true(all(!is.na(result$row_count)))
 })
 
-test_that("executeOmopCausalGraphPhenotypes hard-errors on unresolved PhenotypeLibrary binding", {
-  omopCausalGraph <- make_test_omopCausalGraph()
-  omopCausalGraph <- bindPhenotype(omopCausalGraph, "Exposure", type = "PhenotypeLibrary",
+test_that("executeCausalGraphPhenotypes hard-errors on unresolved PhenotypeLibrary binding", {
+  causalGraph <- makeTestCausalGraph()
+  causalGraph <- bindPhenotype(causalGraph, "Exposure", type = "PhenotypeLibrary",
                         definition = list(phenotypeId = 1L,
                                          commitHash = paste(rep("a", 40), collapse = "")))
-  omopCausalGraph <- bindPhenotype(omopCausalGraph, "Outcome",    type = "atlasJson", definition = '{"x":1}')
-  omopCausalGraph <- bindPhenotype(omopCausalGraph, "Confounder", type = "atlasJson", definition = '{"x":1}')
-  omopCausalGraph <- setAdjustmentSet(omopCausalGraph, "Exposure", "Outcome", index = 1L)
+  causalGraph <- bindPhenotype(causalGraph, "Outcome",    type = "atlasJson", definition = '{"x":1}')
+  causalGraph <- bindPhenotype(causalGraph, "Confounder", type = "atlasJson", definition = '{"x":1}')
+  causalGraph <- setAdjustmentSet(causalGraph, "Exposure", "Outcome", index = 1L)
 
   cd <- Eunomia::getEunomiaConnectionDetails()
   expect_error(
-    executeOmopCausalGraphPhenotypes(omopCausalGraph, cd, "main", "main", "cohort"),
+    executeCausalGraphPhenotypes(causalGraph, cd, "main", "main", "cohort"),
     "Unresolved bindings"
   )
 })
 
-test_that("executeOmopCausalGraphPhenotypes hard-errors on unidentifiable DAG", {
+test_that("executeCausalGraphPhenotypes hard-errors on unidentifiable DAG", {
   cd  <- Eunomia::getEunomiaConnectionDetails()
-  omopCausalGraph <- emptyOmopCausalGraph("UnidentTest")
-  omopCausalGraph <- addNode(omopCausalGraph, "U", 99L)
-  omopCausalGraph <- addNode(omopCausalGraph, "Exposure", 1L, "Drug")
-  omopCausalGraph <- addNode(omopCausalGraph, "Outcome",  2L, "Condition")
-  omopCausalGraph <- addCausal(omopCausalGraph, "U", "Exposure")
-  omopCausalGraph <- addCausal(omopCausalGraph, "U", "Outcome")
-  omopCausalGraph <- addCausal(omopCausalGraph, "Exposure", "Outcome")
-  omopCausalGraph <- setExposure(omopCausalGraph,   "Exposure")
-  omopCausalGraph <- setOutcome(omopCausalGraph,    "Outcome")
-  omopCausalGraph <- setUnobserved(omopCausalGraph, "U")
-  omopCausalGraph <- bindPhenotype(omopCausalGraph, "Exposure", type = "atlasJson", definition = '{"x":1}')
-  omopCausalGraph <- bindPhenotype(omopCausalGraph, "Outcome",  type = "atlasJson", definition = '{"x":1}')
-  omopCausalGraph <- setAdjustmentSet(omopCausalGraph, "Exposure", "Outcome", index = 0L)
+  causalGraph <- emptyCausalGraph("UnidentTest")
+  causalGraph <- addNode(causalGraph, "U", 99L)
+  causalGraph <- addNode(causalGraph, "Exposure", 1L, "Drug")
+  causalGraph <- addNode(causalGraph, "Outcome",  2L, "Condition")
+  causalGraph <- addCausal(causalGraph, "U", "Exposure")
+  causalGraph <- addCausal(causalGraph, "U", "Outcome")
+  causalGraph <- addCausal(causalGraph, "Exposure", "Outcome")
+  causalGraph <- setExposure(causalGraph,   "Exposure")
+  causalGraph <- setOutcome(causalGraph,    "Outcome")
+  causalGraph <- setUnobserved(causalGraph, "U")
+  causalGraph <- bindPhenotype(causalGraph, "Exposure", type = "atlasJson", definition = '{"x":1}')
+  causalGraph <- bindPhenotype(causalGraph, "Outcome",  type = "atlasJson", definition = '{"x":1}')
+  causalGraph <- setAdjustmentSet(causalGraph, "Exposure", "Outcome", index = 0L)
 
   expect_error(
-    executeOmopCausalGraphPhenotypes(dag, cd, "main", "main", "cohort"),
+    executeCausalGraphPhenotypes(causalGraph, cd, "main", "main", "cohort"),
     "unidentifiable|adjustment set"
   )
 
   expect_warning(
-    executeOmopCausalGraphPhenotypes(dag, cd, "main", "main", "cohort", allowIncomplete = TRUE),
+    executeCausalGraphPhenotypes(causalGraph, cd, "main", "main", "cohort", allowIncomplete = TRUE),
     "unidentifiable|bias"
   )
 })
