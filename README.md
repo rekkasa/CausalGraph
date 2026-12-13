@@ -137,7 +137,8 @@ does not supply a cohort for a required node.
 
 ## Save and reload a portable bundle
 
-The bundle API writes a CausalJSON 0.2 DAG with `phenotypes.json` and
+The bundle API writes a [CausalJSON 0.2](https://opencausal.org/data-standard/)
+DAG with `phenotypes.json` and
 `package-state.json`. It preserves bindings, OMOP anchors, roles,
 adjustment sets, and study metadata. An existing parent directory, a
 safe lowercase slug, description, author, and explicit graph-content
