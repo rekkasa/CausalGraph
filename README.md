@@ -26,12 +26,12 @@ clinically or causally correct.
 ``` r
 # Using renv:
 renv::install(
-  packages = "OHDSI/CausalGraph"
+  packages = "rekkasa/CausalGraph"
 )
 
 # Or with pak:
 pak::pak(
-  pkg = "OHDSI/CausalGraph"
+  pkg = "rekkasa/CausalGraph"
 )
 ```
 
