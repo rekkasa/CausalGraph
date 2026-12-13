@@ -12,7 +12,7 @@ knitr:
     dev: "ragg_png"
 ---
 
-# Aim
+# Start here
 
 OmopCausalGraph brings a study's causal assumptions and its OMOP Common Data
 Model (CDM) phenotype definitions together in one R object. An analyst can
@@ -44,16 +44,40 @@ from those three files. The package also retains the older single-file JSON-LD
 lockfile API (`exportOmopCausalGraph()` and `importOmopCausalGraph()`); the
 bundle format is separate from that lockfile.
 
-# Function, class, and method reference
+# How it works
 
-The tables describe objects defined by this package, rather than the many
-functions it calls from its dependencies. `graph` denotes an
-`OmopCausalGraph`; mutation functions return that graph invisibly unless noted.
-Paths are relative to the package root. The descriptions reflect the current
-source and `NAMESPACE`, including functions that are implemented but not
-exported.
+Start with `emptyOmopCausalGraph()` or convert a `dagitty` graph with
+`fromDagitty()`. `addNode()` and `addCausal()` maintain the construct and edge
+tables in an `OmopCausalGraph` R6 object; each mutation rebuilds its derived
+`dagitty` graph. Nodes may have no OMOP concept ID, or one optional positive
+ID and a domain from the bundled list. CSV helpers validate batches before
+insertion. Assign exposure, outcome, and other roles; use `dagitty` to inspect
+candidate adjustment sets, then record the selected set for every
+exposure–outcome pair.
 
-## Exported functions and classes
+Bind ATLAS JSON, Capr cohorts, PhenotypeLibrary references, or supported
+demographic columns to graph nodes. Bindings can have named alternatives and
+one active alias. Validation checks graph bookkeeping and required bindings;
+it does not establish clinical validity. `executeOmopCausalGraphPhenotypes()`
+uses the recorded choices and executable active bindings to generate required
+cohorts in a target CDM. This last workflow needs database infrastructure and
+optional dependencies.
+
+For interchange, the legacy JSON-LD lockfile remains a single-file format.
+`exportGraphBundle()` and `importGraphBundle()` use a separate directory
+format: a CausalJSON 0.2 DAG and two versioned companion documents. Bundle
+helpers in `R/GraphBundleFormat.R` generate stable graph-local node IDs,
+serialize documents, validate schemas and cross-file consistency, and preserve
+package-only state. The importer accepts the package's supported DAG subset,
+not arbitrary CausalJSON documents.
+
+The tables below inventory package-defined objects, not dependency functions.
+Paths are relative to the package root. The R6 implementation is in
+`R/OmopCausalGraph.R`; its methods are public on the object, while `*Impl`
+methods are implementation hooks that bypass checks performed by the exported
+functions.
+
+## Exported functions and class
 
 | Object | Objective | Inputs | Output | Defined in |
 |---|---|---|---|---|
@@ -85,10 +109,8 @@ exported.
 
 ## R6 methods and result class
 
-All methods in this table belong to `OmopCausalGraph` and are defined in
-`R/OmopCausalGraph.R`, except the S3 print method. The `*Impl` methods are
-public on the R6 object but are implementation hooks: they bypass some checks
-performed by the exported functions. Prefer the exported API.
+All methods belong to `OmopCausalGraph` and are defined in
+`R/OmopCausalGraph.R`, except the S3 print method.
 
 | Object | Objective | Inputs | Output | Defined in |
 |---|---|---|---|---|
@@ -163,14 +185,33 @@ are not separately callable package objects.
 
 # Examples
 
-The examples below use illustrative identifiers and a deliberately minimal
-JSON object. They demonstrate the API, **not** clinically validated concepts
-or executable cohort definitions. Install the package and its imports first.
-Chunks that require a database, network access, Capr, or a real phenotype are
-shown without being executed during rendering.
+The capability index maps supported user workflows to runnable recipes. The
+examples use illustrative identifiers and deliberately minimal JSON: they
+demonstrate the API, **not** clinically validated concepts or executable
+cohort definitions. Chunks requiring a database, network access, Capr, or a
+real phenotype are marked and are not executed during rendering.
+
+| Capability and entry points | Example |
+|---|---|
+| Construct, mutate, and inspect a graph: `emptyOmopCausalGraph()`, `addNode()`, `addCausal()`, role setters | [Build a graph and inspect it](#build-a-graph-and-inspect-it) |
+| Find and record adjustment sets; inspect selected-node paths: `getMinimalAdjustmentSet()`, `setAdjustmentSet()`, `checkSelectionBias()` | [Candidate adjustment sets and selection checks](#candidate-adjustment-sets-and-selection-checks) |
+| Register phenotype definitions, alternatives, and references: `bindPhenotype()`, `setActiveBinding()`, `resolvePhenotypes()` | [Attach and select phenotype definitions](#attach-and-select-phenotype-definitions) |
+| Validate and visualize a graph: `validateOmopCausalGraph()`, `plotOmopCausalGraph()` | [Validate and plot](#validate-and-plot) |
+| Import nodes and edges from files: `addNodesFromCsv()`, `addEdgesFromCsv()` | [Create a graph from CSV files](#create-a-graph-from-csv-files) |
+| Convert an existing `dagitty` DAG: `fromDagitty()` | [Import a dagitty graph](#import-a-dagitty-graph) |
+| Export and restore a portable three-file graph bundle: `exportGraphBundle()`, `importGraphBundle()` | [Save and load a portable graph bundle](#save-and-load-a-portable-graph-bundle) |
+| Export and restore the legacy JSON-LD lockfile: `exportOmopCausalGraph()`, `importOmopCausalGraph()` | [Save and reload a legacy lockfile](#save-and-reload-a-legacy-lockfile) |
+| Generate cohorts in a configured CDM: `executeOmopCausalGraphPhenotypes()` | [Generate cohorts in an OMOP CDM](#generate-cohorts-in-an-omop-cdm) (external infrastructure; not rendered) |
+
+This package's current export/import and validation behavior is also covered
+by `tests/testthat/`; see the inventory below for internal helpers.
 
 ```{r}
-library(OmopCausalGraph)
+#| label: setup
+if (!requireNamespace("devtools", quietly = TRUE)) {
+  stop("Install the package and its imports, or devtools to render.")
+}
+devtools::load_all(".", export_all = FALSE)
 ```
 
 ## Build a graph and inspect it
@@ -460,6 +501,34 @@ The bundle is a file format only. This phase does not provide a library
 repository, search index, database, knowledge graph, submission process or
 user interface.
 
+## Design decisions
+
+- **Keep portable bundles separate from JSON-LD lockfiles.** Existing
+  `exportOmopCausalGraph()` and `importOmopCausalGraph()` remain available;
+  bundles add a three-file format without silently changing that contract. The
+  implementation follows the compatibility and scope decisions in
+  [the portable bundle plan](TASKS/001-portable-graph-bundles.qmd).
+- **Pin CausalJSON 0.2 and reject unsupported content.** The format is
+  pre-1.0, so upgrades require deliberate compatibility work. Import rejects
+  unsupported graph types and fields rather than silently dropping state.
+- **Keep companion data explicit and cross-validated.** Phenotype and
+  package-state documents preserve information CausalJSON does not represent.
+  Their references and hashes must agree with the graph before import.
+- **Use deterministic, graph-local node IDs.** IDs are safe CausalJSON tokens
+  derived from labels and persist across bundle round-trips. They are not
+  global clinical identifiers; OMOP mappings remain package state.
+- **Require user-supplied publication metadata.** A graph licence is not
+  inferred from the package licence. Bundle export needs an SPDX-style licence
+  and only accepts a limited safe identifier shape; it does not verify the
+  licence against an SPDX catalogue.
+- **Write bundles atomically and never overwrite.** Export validates a
+  temporary sibling directory before renaming it into place, avoiding
+  partially written destination bundles.
+- **Allow missing OMOP concept IDs.** Graph constructs can exist without an
+  identifier; supplied IDs must be positive and optional domains must be
+  supported. This makes graph structure independent from a potentially
+  incomplete concept mapping.
+
 ## Save and reload a legacy lockfile
 
 The older JSON-LD API remains available. It is a single file and does not
@@ -527,3 +596,16 @@ Finally, the direct constructor and cloning are available when needed:
 direct <- OmopCausalGraph$new(name = "Direct construction")
 independent <- graph$clone(deep = TRUE)
 ```
+
+# What changed and why
+
+- **2026-12-13 — Portable graph bundles:** Added separate
+  `exportGraphBundle()`/`importGraphBundle()` APIs for a CausalJSON 0.2 DAG
+  and versioned phenotype and package-state companions. The format preserves
+  graph state with stable local node IDs, hashes, schemas, and cross-file
+  checks while leaving the JSON-LD lockfile API intact. This implements the
+  scope and compatibility decisions in
+  [the bundle plan](TASKS/001-portable-graph-bundles.qmd).
+- **2026-12-13 — Optional concept IDs:** New graph nodes and CSV rows may omit
+  concept IDs; legacy lockfile handling and bundle round-trips preserve
+  unanchored constructs.
