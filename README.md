@@ -1,6 +1,4 @@
 
-<!-- README.md is generated from README.Rmd. Run `devtools::build_readme()` to regenerate. -->
-
 # OmopCausalGraph
 
 <!-- badges: start -->
