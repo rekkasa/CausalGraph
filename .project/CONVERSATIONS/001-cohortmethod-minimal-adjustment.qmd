@@ -1,0 +1,385 @@
+---
+title: "CausalGraph and CohortMethod: Cox Model with a Minimal Adjustment Set"
+format: html
+---
+
+Yes. For a small, prespecified adjustment set, you can fit a **Cox proportional hazards model that includes the treatment indicator and the adjustment variables directly**. Propensity scores are not required.
+
+The important work happens before fitting the model:
+
+1. Decide what the treatment comparison and follow-up mean.
+2. Use the DAG to select a sufficient adjustment set.
+3. Translate each selected graph node into a correctly timed covariate.
+4. Tell CohortMethod to use **only those covariates** in the outcome model.
+5. Check that they actually appear in the fitted model.
+
+Below is a concrete end-to-end example.
+
+# Example: celecoxib versus diclofenac
+
+Suppose our question is:
+
+> Among eligible adults with osteoarthritis initiating either celecoxib or diclofenac, how does the rate of gastrointestinal bleeding over the next year compare between the two treatments?
+
+This is loosely based on the [CohortMethod single-study vignette](https://ohdsi.github.io/CohortMethod/articles/SingleStudies.html), but the DAG, adjustment set, IDs, and results below are **invented for illustration**.
+
+## 1. Specify the causal graph
+
+We represent the comparison as a **single treatment-choice variable**:
+
+- `Treatment = 1`: initiate celecoxib.
+- `Treatment = 0`: initiate diclofenac.
+
+Suppose we believe two baseline conditions influence both treatment choice and subsequent GI bleeding:
+
+- `PriorUlcer`
+- `RenalDisease`
+
+The simplified DAG is:
+
+```text
+PriorUlcer ─────► Treatment ─────► GIBleed
+    │                 ▲               ▲
+    └─────────────────┼───────────────┘
+                      │
+RenalDisease ─────────┘
+    │
+    └────────────────────────────► GIBleed
+```
+
+For this simplified graph, suppose the chosen minimal adjustment set is:
+
+```text
+{PriorUlcer, RenalDisease}
+```
+
+The intended model is:
+
+\[
+h(t \mid A, U, R)
+=
+h_0(t)\exp\left(
+  \beta_A A +
+  \beta_U U +
+  \beta_R R
+\right)
+\]
+
+where:
+
+- \(A=1\) for celecoxib and \(A=0\) for diclofenac.
+- \(U=1\) if the person had the defined prior-ulcer phenotype at baseline.
+- \(R=1\) if the person had the defined renal-disease phenotype at baseline.
+- \(\exp(\beta_A)\) is the treatment **hazard ratio conditional on those covariates**, under the model.
+
+This graph is deliberately simple. It is **not** a clinically validated adjustment set for this comparison.
+
+## 2. Establish what CausalGraph supplies
+
+Assume you have prepared the following clinically reviewed definitions:
+
+| Definition | Purpose |
+|---|---|
+| Celecoxib new-user cohort | Target treatment arm |
+| Diclofenac new-user cohort | Comparator treatment arm |
+| GI bleeding cohort | Outcome |
+| Prior ulcer cohort | First adjustment variable |
+| Renal disease cohort | Second adjustment variable |
+
+For the example, assume all five have been generated into `results.cohort` with these IDs:
+
+| Cohort ID | Definition |
+|---:|---|
+| 101 | Celecoxib initiators |
+| 102 | Diclofenac initiators |
+| 103 | GI bleeding |
+| 104 | Prior ulcer |
+| 105 | Renal disease |
+
+**These IDs are illustrative; do not assume CausalGraph assigns them.** Use the actual node-to-`cohortId` mapping returned by `executeCausalGraphPhenotypes()` and a verified mapping for any separately generated cohorts.
+
+### Important limitation in the current CausalGraph API
+
+A graph node representing `Treatment` is one causal variable, but CohortMethod requires **two distinct cohort IDs** for its target and comparator arms.
+
+The current `executeCausalGraphPhenotypes()` function generates cohorts for required exposure, outcome, and adjustment-set nodes; it does not automatically create and label both treatment arms from a single treatment node. You therefore need to prepare and map the comparator cohort explicitly. For example, it could be generated with `CohortGenerator`.
+
+Also, don’t run separate generation calls into the same table without an ID-management strategy: `executeCausalGraphPhenotypes()` assigns IDs sequentially for each execution, so IDs can collide. Here, we assume an independently verified, non-colliding cohort table.
+
+### Inspect the selected adjustment set
+
+If your graph is already constructed and the set recorded, you can inspect it:
+
+```r
+studyGraph$adjustmentSets()
+```
+
+For the graph above, the selected set for `Treatment` → `GIBleed` should identify `PriorUlcer` and `RenalDisease`. The translation from those node names to cohort IDs `104` and `105` is currently a **manual mapping**.
+
+## 3. Define the study design
+
+Before writing analysis code, we need concrete time definitions. For this example:
+
+| Design element | Illustrative choice |
+|---|---|
+| Population | Eligible adults with osteoarthritis initiating either drug |
+| Index date | Start date of the target or comparator cohort |
+| Prior observation | At least 365 days before index |
+| Exposure design | New use, specified in the treatment cohort definitions |
+| Covariate window | Days −365 through −1 relative to index |
+| Outcome | First qualifying GI bleeding event during follow-up |
+| Follow-up | Index through day 365, subject to observation and study-end limits |
+| Prior outcome | Exclude people with a qualifying GI bleed in the prior 365 days |
+
+The 365-day **observation requirement is not by itself a drug washout**. The cohort definitions must separately encode the intended new-user criteria, including any treatment-specific washout.
+
+Likewise, removing people with a prior GI bleed changes the population to which the result applies. These are illustrative design choices, not universal defaults.
+
+For fixed follow-up from initiation, this example does **not** intentionally censor at treatment discontinuation. It should not be described as a per-protocol or as-treated effect without additional design work.
+
+## 4. Set up the cohort IDs
+
+Suppose `connectionDetails` has already been created using `DatabaseConnector`, and your CDM is in schema `cdm`.
+
+```r
+targetId <- 101L
+comparatorId <- 102L
+outcomeId <- 103L
+
+adjustmentCohorts <- data.frame(
+	cohortId = c(104L, 105L),
+	cohortName = c("Prior ulcer", "Renal disease")
+)
+```
+
+The cohort names are labels for the resulting features. The IDs must correspond to the actual `cohort_definition_id` values in `results.cohort`.
+
+The mapping is:
+
+```text
+Graph node       Cohort ID       Intended feature
+----------       ---------       ----------------
+PriorUlcer          104          Prior ulcer before treatment
+RenalDisease        105          Renal disease before treatment
+```
+
+## 5. Turn the adjustment cohorts into covariates
+
+FeatureExtraction can create a baseline feature from membership in another cohort:
+
+```r
+covariateSettings <- FeatureExtraction::createCohortBasedCovariateSettings(
+	analysisId = 999L,
+	covariateCohortDatabaseSchema = "results",
+	covariateCohortTable = "cohort",
+	covariateCohorts = adjustmentCohorts,
+	valueType = "binary",
+	startDay = -365L,
+	endDay = -1L
+)
+```
+
+This specifies two binary covariates, one per cohort, using the window from 365 days before through one day before the treatment index date.
+
+Conceptually, the resulting analysis data could look like:
+
+| Person | Treatment | Prior ulcer | Renal disease |
+|---|---|---:|---:|
+| 1 | Celecoxib | 1 | 0 |
+| 2 | Diclofenac | 0 | 1 |
+| 3 | Celecoxib | 1 | 1 |
+
+FeatureExtraction typically stores covariates in a sparse representation, not necessarily as this literal wide table.
+
+## The temporal detail matters
+
+A cohort-based covariate reflects whether the cohort is present in the specified window. You must make sure the cohort’s **start and end dates** implement the intended clinical meaning.
+
+For example, if the desired variable is “history of ulcer,” a short cohort episode ending on the diagnosis date might behave differently from a chronic-history cohort extending through the observation period. The choice should reflect whether you mean a diagnosis *during* the lookback window or a history *known by* baseline.
+
+Also check that the phenotype does not use **future information**. A phenotype could assign a start date before treatment while using a confirming event after treatment to decide whether someone belongs to the cohort. Merely specifying `endDay = -1` does not fix that leakage.
+
+## 6. Extract the data for CohortMethod
+
+Pass the cohort IDs and the FeatureExtraction settings into CohortMethod:
+
+```r
+cohortMethodData <- CohortMethod::getDbCohortMethodData(
+	connectionDetails = connectionDetails,
+	cdmDatabaseSchema = "cdm",
+	targetId = targetId,
+	comparatorId = comparatorId,
+	outcomeIds = outcomeId,
+	exposureDatabaseSchema = "results",
+	exposureTable = "cohort",
+	outcomeDatabaseSchema = "results",
+	outcomeTable = "cohort",
+	getDbCohortMethodDataArgs = CohortMethod::createGetDbCohortMethodDataArgs(
+		removeDuplicateSubjects = "keep first",
+		firstExposureOnly = TRUE,
+		washoutPeriod = 365,
+		restrictToCommonPeriod = TRUE,
+		covariateSettings = covariateSettings
+	)
+)
+```
+
+This instructs CohortMethod to:
+
+1. Read target and comparator entries from `results.cohort`.
+2. Read the GI bleeding outcomes from the same table.
+3. Require at least 365 days of prior observation.
+4. Apply the specified duplicate-person and common-calendar-period rules.
+5. Construct the two requested baseline covariates.
+
+With `"keep first"`, if a person enters both treatment cohorts, the first is retained; simultaneous first entries are removed. This is a design choice that can affect the study population and interpretation.
+
+The returned object is a `CohortMethodData` object, not just an R data frame. It contains information about study entries, outcomes, and covariates.
+
+You can inspect extraction attrition and the covariate reference:
+
+```r
+CohortMethod::getAttritionTable(cohortMethodData)
+
+dplyr::collect(cohortMethodData$covariateRef)
+```
+
+The reference table is important: it tells you the **FeatureExtraction covariate IDs and names**. These IDs are not necessarily the same as the source cohort IDs.
+
+Because we supplied only our two cohort-based covariates, we intend this extraction to contain only those two adjustment features. If you also use standard demographic or other covariate settings, you must take extra care to identify exactly which features will enter the model.
+
+## 7. Define the analysis population and follow-up
+
+```r
+studyPopulation <- CohortMethod::createStudyPopulation(
+	cohortMethodData = cohortMethodData,
+	outcomeId = outcomeId,
+	createStudyPopulationArgs = CohortMethod::createCreateStudyPopulationArgs(
+		removeSubjectsWithPriorOutcome = TRUE,
+		priorOutcomeLookback = 365,
+		minDaysAtRisk = 1,
+		riskWindowStart = 0,
+		startAnchor = "cohort start",
+		riskWindowEnd = 365,
+		endAnchor = "cohort start"
+	)
+)
+
+CohortMethod::getAttritionTable(studyPopulation)
+```
+
+The risk window begins at treatment initiation and ends 365 days after initiation, subject to applicable observation and study-end limits.
+
+For the Cox model, CohortMethod uses the time to the first qualifying outcome or the end of available follow-up. It is worth inspecting the population counts, event counts, and follow-up distribution before fitting anything.
+
+```r
+CohortMethod::getFollowUpDistribution(population = studyPopulation)
+```
+
+One subtlety: if treatment and outcome occur on the **same date**, OMOP dates may not establish which happened first. Whether day 0 belongs in the risk window should be a protocol decision.
+
+## 8. Fit the Cox model with the minimal adjustment set
+
+Now fit the model:
+
+```r
+outcomeModel <- CohortMethod::fitOutcomeModel(
+	population = studyPopulation,
+	cohortMethodData = cohortMethodData,
+	fitOutcomeModelArgs = CohortMethod::createFitOutcomeModelArgs(
+		modelType = "cox",
+		useCovariates = TRUE,
+		prior = Cyclops::createPrior(priorType = "none")
+	)
+)
+
+print(outcomeModel)
+```
+
+The key options are:
+
+- `modelType = "cox"`: fit a Cox proportional hazards model.
+- `useCovariates = TRUE`: include the covariates extracted into `cohortMethodData`.
+- `priorType = "none"`: fit without the default regularization penalty.
+
+That last point matters. CohortMethod’s default outcome model uses a **Laplace prior** for non-treatment covariates when `useCovariates = TRUE`. Regularization can shrink a selected confounder’s coefficient to zero. For this small, prespecified example, using no penalty more closely corresponds to the conventional model:
+
+```text
+Cox model:
+  outcome ~ treatment + prior ulcer + renal disease
+```
+
+An unpenalized model can still fail or be unstable if there are too few events, sparse covariates, collinearity, or separation. Removing the penalty does not guarantee successful estimation.
+
+### Check the fitted terms
+
+```r
+CohortMethod::getOutcomeModel(
+	outcomeModel = outcomeModel,
+	cohortMethodData = cohortMethodData
+)
+```
+
+Compare the displayed model terms with `cohortMethodData$covariateRef` and the selected graph nodes.
+
+**Do not assume all intended covariates survived.** CohortMethod tidies the covariate data before fitting and may remove infrequent or redundant covariates. Check the fit status, relevant warnings, and fitted terms. If a necessary adjustment variable is absent, investigate before interpreting the treatment estimate. A missing term because nobody has a condition is different from one removed because of redundancy or a mapping error.
+
+## 9. Interpret the result
+
+Suppose the output were:
+
+```text
+                 Estimate  lower .95  upper .95
+treatment           0.78        0.65        0.94
+```
+
+This is **invented output**, not a result of running the example.
+
+The model-estimated conditional hazard ratio for GI bleeding is 0.78 for celecoxib versus diclofenac, holding the two modeled baseline features constant. Under the proportional hazards model, the estimated hazard is 22% lower in the celecoxib group at a given follow-up time.
+
+That is **not** automatically:
+
+- A 22% reduction in one-year risk.
+- A marginal, population-average hazard ratio.
+- Proof of a causal effect.
+
+A causal interpretation additionally depends on the treatment comparison, cohort definitions, correct timing, sufficient adjustment, overlap, outcome and censoring processes, and model assumptions.
+
+## 10. Check whether the analysis is credible
+
+The minimal set answers a graphical question: *which variables would be sufficient to block the relevant confounding paths if the graph and its assumptions were correct?* It does not ensure the analysis is valid.
+
+At minimum, inspect:
+
+1. **Covariate mapping:** Do `PriorUlcer` and `RenalDisease` actually measure the graph constructs? A binary cohort may be an imperfect proxy for disease history or severity.
+2. **Temporal validity:** Were both covariates knowable before treatment initiation? Can cohort-building logic look into the future?
+3. **Overlap:** Are both treatments represented among people with and without each confounder? If some covariate combinations occur in only one treatment arm, the Cox model relies on extrapolation.
+4. **Events and sparsity:** Are there enough outcome events in both treatment groups and relevant covariate strata?
+5. **Functional form:** The model assumes the two binary terms are adequate and has no treatment–covariate interactions. A minimal graph node does not prescribe how it must enter a regression model.
+6. **Proportional hazards:** Is a constant hazard ratio over follow-up a reasonable summary? Investigate time-varying effects using appropriate diagnostics or sensitivity analyses.
+7. **Censoring and selection:** Loss of observation, death, inclusion restrictions, and other design choices can introduce bias.
+8. **Unmeasured confounding:** Even good adjustment for these two measured features is insufficient if important common causes are absent from the graph or poorly measured.
+
+There is no propensity-score matching in this example. If you later choose matching or weighting, balance diagnostics become central—but that is a different adjustment strategy, not a prerequisite for this direct Cox model.
+
+## Where an integration could help
+
+The manual bridge could eventually be packaged as:
+
+```text
+Selected graph adjustment set
+    ↓
+Node → phenotype/cohort ID or demographic-feature mapping
+    ↓
+Explicit baseline window and feature definitions
+    ↓
+FeatureExtraction covariate settings
+    ↓
+CohortMethod target/comparator/outcome configuration
+    ↓
+Cox model + verification that all intended terms were retained
+```
+
+The key is that **a graph node is not automatically an analysis-ready covariate**. The bridge must record *how* and *when* the node is measured, not just its name or cohort ID.
+
+The code above is a workflow illustration based on the documented APIs; it has **not been run against a CDM**. Relevant references: [cohort-based FeatureExtraction covariates](https://ohdsi.github.io/FeatureExtraction/articles/CreatingCovariatesBasedOnOtherCohorts.html), [CohortMethod data extraction](https://ohdsi.github.io/CohortMethod/reference/getDbCohortMethodData.html), and [CohortMethod outcome-model settings](https://ohdsi.github.io/CohortMethod/reference/createFitOutcomeModelArgs.html).
