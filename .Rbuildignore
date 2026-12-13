@@ -2,7 +2,6 @@
 ^ideas$
 ^\.project$
 ^\.claude$
-^data-raw$
 ^renv$
 ^renv\.lock$
 ^\.Rprofile$
