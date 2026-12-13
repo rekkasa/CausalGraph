@@ -73,7 +73,7 @@ print(sb)
 ## 5 — Validate the DAG
 
 ```{r validate}
-v <- validateDag(dag)
+v <- validateOmopCausalGraph(dag)
 v$overall
 lapply(v$checks, function(c) c$message)
 ```
@@ -111,7 +111,7 @@ dag <- resolvePhenotypes(dag)
 ## 8 — Visualise
 
 ```{r plot-dag}
-p <- plotDag(dag)
+p <- plotOmopCausalGraph(dag)
 print(p)
 ```
 
@@ -125,7 +125,7 @@ cd <- DatabaseConnector::createConnectionDetails(
   password = rstudioapi::askForPassword()
 )
 
-result <- executeDagPhenotypes(
+result <- executeOmopCausalGraphPhenotypes(
   dag,
   connectionDetails = cd,
   cdmSchema         = "cdm_v54",
@@ -138,8 +138,8 @@ print(result)
 ## 10 — Export and re-import
 
 ```{r roundtrip, eval = FALSE}
-exportOmopDag(dag, "nsaid_gi_bleed_v1.json")
+exportOmopCausalGraph(dag, "nsaid_gi_bleed_v1.json")
 
-dag2 <- importOmopDag("nsaid_gi_bleed_v1.json")
+dag2 <- importOmopCausalGraph("nsaid_gi_bleed_v1.json")
 dag2
 ```

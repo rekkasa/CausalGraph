@@ -33,3 +33,19 @@ test_that("validateOmopCausalGraph fails when adjustment set not recorded", {
   result <- validateOmopCausalGraph(omopCausalGraph)
   expect_false(result$checks$adjustment_sets_recorded$pass)
 })
+
+test_that("validateOmopCausalGraph flags an adjusted collider", {
+  omopCausalGraph <- emptyOmopCausalGraph("ColliderTest")
+  omopCausalGraph <- addNode(omopCausalGraph, "Exposure", 1L)
+  omopCausalGraph <- addNode(omopCausalGraph, "Outcome",  2L)
+  omopCausalGraph <- addNode(omopCausalGraph, "Collider", 3L)
+  omopCausalGraph <- addCausal(omopCausalGraph, "Exposure", "Collider")
+  omopCausalGraph <- addCausal(omopCausalGraph, "Outcome",  "Collider")
+  omopCausalGraph <- setExposure(omopCausalGraph, "Exposure")
+  omopCausalGraph <- setOutcome(omopCausalGraph,  "Outcome")
+  omopCausalGraph <- setAdjusted(omopCausalGraph, "Collider")
+
+  result <- validateOmopCausalGraph(omopCausalGraph)
+  expect_false(result$checks$no_adjusted_collider$pass)
+  expect_match(result$checks$no_adjusted_collider$message, "Collider")
+})

@@ -5,7 +5,7 @@ Version: 0.1.0
 Authors@R: person("First", "Last", email = "p12kast@gmail.com", role = c("aut", "cre"))
 Description: Bridges causal directed acyclic graphs (DAGs) with OMOP Common Data
     Model (CDM) concept identifiers and executable phenotype definitions. The
-    central abstraction is an OmopOmopCausalGraph R6 class that holds a dagitty graph, a
+    central abstraction is an OmopCausalGraph R6 class that holds a dagitty graph, a
     construct dictionary anchored to OMOP Standard Concept IDs, a phenotype
     binding registry, and study metadata in a single mutable object. The
     pipe-friendly API lets analysts incrementally build a study DAG, bind
@@ -20,8 +20,10 @@ VignetteBuilder: knitr
 Imports:
     R6,
     dagitty,
-    ggdag,
+    ggraph,
+    ggrepel,
     ggplot2,
+    igraph,
     jsonlite,
     openssl
 Suggests:
@@ -35,4 +37,4 @@ Suggests:
     rmarkdown,
     withr,
     mockery
-Config/roxygen2/version: 8.0.0
+Config/roxygen2/version: 8.1.2

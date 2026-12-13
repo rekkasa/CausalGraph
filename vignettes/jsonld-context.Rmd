@@ -13,7 +13,7 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 
 ## Overview
 
-`exportOmopDag()` serializes an `OmopDag` to a JSON-LD lockfile that is both
+`exportOmopCausalGraph()` serializes an `OmopCausalGraph` to a JSON-LD lockfile that is both
 human-readable and machine-processable. The canonical `@context` is bundled in
 `inst/jsonld/context-v1.json` and uses the namespace prefix
 `https://omopcausalgraph.org/vocab/v1#`.
@@ -83,7 +83,7 @@ Run `resolvePhenotypes()` to fetch and embed the JSON at the recorded commit.
 ## Forward-compatibility contract
 
 The `version` field in the lockfile records the `OmopCausalGraph` package
-version at export time. `importOmopDag()` enforces:
+version at export time. `importOmopCausalGraph()` enforces:
 
 - **Major version mismatch**: hard error. Manual migration is required (not
   yet automated; deferred post-1.0).

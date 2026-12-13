@@ -11,7 +11,7 @@ test_that("resolvePhenotypes marks binding as resolved on successful fetch", {
 
   mockery::stub(
     resolvePhenotypes,
-    ".resolve_one_binding",
+    ".resolveOneBinding",
     function(bl) {
       bl$json     <- fake_json
       bl$sha256   <- as.character(openssl::sha256(fake_json))
@@ -57,7 +57,7 @@ test_that("resolvePhenotypes aggregates errors on partial failure", {
 
   mockery::stub(
     resolvePhenotypes,
-    ".resolve_one_binding",
+    ".resolveOneBinding",
     function(bl) stop("network error")
   )
   expect_error(resolvePhenotypes(dag), "Failed to resolve")

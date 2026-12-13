@@ -101,8 +101,8 @@ validateOmopCausalGraph <- function(omopCausalGraph) {
   adjustedNodes    <- roles$node[roles$role == "adjusted"]
   colliderWarnings <- character(0)
   if (length(adjustedNodes) > 0 && length(exposures) > 0 && length(outcomes) > 0) {
-    ancestralGraph <- tryCatch(dagitty::ancestralGraph(omopCausalGraph$dagittyGraph()), error = function(omopCausalGraphError) NULL)
-    if (!is.null(ancestralGraph)) {
+    ancestorGraph <- tryCatch(dagitty::ancestorGraph(omopCausalGraph$dagittyGraph()), error = function(omopCausalGraphError) NULL)
+    if (!is.null(ancestorGraph)) {
       for (nodeName in adjustedNodes) {
         nodeParents <- dagitty::parents(omopCausalGraph$dagittyGraph(), nodeName)
         if (length(nodeParents) >= 2L) colliderWarnings <- c(colliderWarnings, nodeName)

@@ -54,7 +54,10 @@ fromDagitty <- function(dagittyGraph,
                         description = NA_character_,
                         author      = NA_character_,
                         orcid       = NA_character_) {
-  if (is.character(dagittyGraph) && length(dagittyGraph) == 1L) {
+  # dagitty objects are character strings with a class (and node names as
+  # names), so exclude them before treating the input as a raw DSL string.
+  if (is.character(dagittyGraph) && !inherits(dagittyGraph, "dagitty") &&
+      length(dagittyGraph) == 1L) {
     dagittyGraph <- .stripDagittyPositions(dagittyGraph)
     dagittyGraph <- .sanitizeDagittyEdgeTokens(dagittyGraph)
     dagittyGraph <- dagitty::dagitty(dagittyGraph)
@@ -65,7 +68,7 @@ fromDagitty <- function(dagittyGraph,
       call. = FALSE
     )
   }
-  if (!is.character(name) || length(name) != 1L || nchar(name) == 0L) {
+  if (!is.character(name) || length(name) != 1L || is.na(name) || nchar(name) == 0L) {
     stop("'name' must be a single non-empty character string.", call. = FALSE)
   }
 
@@ -92,7 +95,7 @@ fromDagitty <- function(dagittyGraph,
     outcome    = dagitty::outcomes(dagittyGraph),
     unobserved = dagitty::latents(dagittyGraph),
     adjusted   = dagitty::adjustedNodes(dagittyGraph),
-    selected   = tryCatch(dagitty::selectedNodes(dagittyGraph), error = function(e) character(0))
+    selected   = .selectedNodesFromDsl(dagittyGraph)
   )
 
   for (role in names(roleMap)) {
@@ -126,6 +129,7 @@ fromDagitty <- function(dagittyGraph,
 #   /    treated as a special lexer token in some parser versions
 #' @noRd
 .sanitizeDagittyEdgeTokens <- function(s) {
+  s <- unname(s)
   m <- gregexpr('"[^"]*"', s)
   quoted <- regmatches(s, m)[[1]]
   if (length(quoted) > 0L) {
@@ -134,4 +138,36 @@ fromDagitty <- function(dagittyGraph,
     regmatches(s, m) <- list(fixed)
   }
   s
+}
+
+# Extract nodes carrying the [selected] attribute. dagitty's R API exposes
+# exposure, outcome, latent, and adjusted roles but has no selected-node
+# accessor, so parse the canonical DSL string directly.
+#' @noRd
+.selectedNodesFromDsl <- function(dagittyGraph) {
+  dsl <- as.character(dagittyGraph)
+
+  declarations <- regmatches(
+    dsl,
+    gregexpr(
+      '(?:"[^"]+"|[^[:space:]\\[\\]{};]+)[[:space:]]*\\[[^]]*\\]',
+      dsl,
+      perl = TRUE
+    )
+  )[[1]]
+  if (length(declarations) == 0L) return(character(0))
+
+  selected <- character(0)
+  for (declaration in declarations) {
+    attributes <- sub("^[^[]*\\[", "", declaration)
+    attributes <- sub("\\]$", "", attributes)
+    if (!grepl("(^|,)\\s*selected\\s*(,|$)", attributes)) next
+
+    nodeName <- sub("[[:space:]]*\\[.*$", "", declaration)
+    nodeName <- sub('^"', "", nodeName)
+    nodeName <- sub('"$', "", nodeName)
+    selected <- c(selected, nodeName)
+  }
+
+  unique(selected)
 }

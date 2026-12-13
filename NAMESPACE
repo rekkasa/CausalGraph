@@ -25,25 +25,37 @@ export(setSelected)
 export(setUnobserved)
 export(validateOmopCausalGraph)
 importFrom(R6,R6Class)
-importFrom(dagitty,adjustmentSets)
-importFrom(dagitty,dagitty)
-importFrom(dagitty,parents)
-importFrom(dagitty,paths)
-importFrom(ggdag,geom_dag_edges)
-importFrom(ggdag,geom_dag_label)
-importFrom(ggdag,ggdag)
-importFrom(ggdag,theme_dag)
-importFrom(ggdag,tidy_dagitty)
-importFrom(ggplot2,aes)
-importFrom(ggplot2,geom_point)
-importFrom(ggplot2,ggplot)
-importFrom(ggplot2,labs)
-importFrom(ggplot2,scale_fill_manual)
-importFrom(jsonlite,fromJSON)
-importFrom(jsonlite,read_json)
-importFrom(jsonlite,toJSON)
-importFrom(jsonlite,write_json)
+importFrom(dagitty,
+  adjustmentSets,
+  dagitty,
+  parents,
+  paths
+)
+importFrom(ggplot2,
+  aes,
+  labs,
+  scale_fill_manual
+)
+importFrom(ggraph,
+  circle,
+  create_layout,
+  geom_edge_link,
+  geom_node_label,
+  geom_node_point,
+  ggraph,
+  theme_graph
+)
+importFrom(ggrepel,geom_label_repel)
+importFrom(igraph,graph_from_data_frame)
+importFrom(jsonlite,
+  fromJSON,
+  read_json,
+  toJSON,
+  write_json
+)
 importFrom(openssl,sha256)
 importFrom(stats,setNames)
-importFrom(utils,packageVersion)
-importFrom(utils,read.csv)
+importFrom(utils,
+  packageVersion,
+  read.csv
+)
