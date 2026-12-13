@@ -14,3 +14,7 @@ renv/staging
 .claude/
 tasks/
 ideas/
+
+/.quarto/
+**/*.quarto_ipynb
+/.project/overview.html

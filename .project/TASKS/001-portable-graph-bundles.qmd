@@ -1,0 +1,194 @@
+# Implementation plan: portable graph bundles
+
+## 1. Goal and scope
+
+Add an export/import format for a **single graph bundle**:
+
+```text
+diabetes-kidney/
+  diabetes-kidney.causal.json
+  phenotypes.json
+  package-state.json
+```
+
+- `diabetes-kidney.causal.json`: a valid CausalJSON 0.2 DAG.
+- `phenotypes.json`: phenotype bindings linked to CausalJSON node IDs.
+- `package-state.json`: package-specific state needed for faithful reconstruction.
+
+The bundle is designed so a future library can discover and index it, but this phase will **not** create a library repository, search index, database, knowledge graph, submission process, or user interface.
+
+### Compatibility decisions
+
+- Keep the existing `exportOmopCausalGraph()` and `importOmopCausalGraph()` APIs and their current lockfile format. The bundle format is a new, separate API.
+- Support **DAGs produced by this package**, not arbitrary CausalJSON graph types.
+- Pin CausalJSON **0.2** in the bundle and tests. Its format is pre-1.0, so upgrades require deliberate compatibility work.
+- Preserve all current phenotype alternatives, active selections, roles, adjustment sets, OMOP fields and study metadata.
+- Make `conceptId` optional for newly created nodes. Initially retain **zero or one ID per node**, matching the existing data model; multiple mappings can be added later without conflating them with phenotype concept sets.
+
+## 2. Bundle contents
+
+### CausalJSON graph
+
+`<slug>.causal.json` contains the information that fits the CausalJSON standard:
+
+| Package information | CausalJSON representation |
+|---|---|
+| Study name | `graph.title` |
+| Study description | `graph.description` |
+| Graph creation time | `graph.created` |
+| Author | `graph.authors` |
+| DAG | `graph.type = "dag"` |
+| Node name | Node `label` |
+| Exposure or outcome | Node `role` |
+| Unobserved node | Node `unmeasured` |
+| Directed edge | `source`, `target`, `type = "directed"` |
+| Edge evidence | Edge `justification` |
+
+The file must also include a licence and the required `$schema` field.
+
+**Metadata gap:** the current graph object does not require a description, author or licence, but CausalJSON does. The new exporter will accept the missing publication metadata explicitly and report what is missing rather than inventing values. The package’s own Apache licence must **not** be assumed to be the licence for a user’s graph.
+
+OMOP concept mappings will initially be preserved in `package-state.json`. We should not invent an OMOP CURIE prefix in CausalJSON before verifying an appropriate registered identifier scheme. A later mapping enhancement can add interoperable node identifiers.
+
+### `phenotypes.json`
+
+A versioned companion document containing:
+
+- The associated CausalJSON filename and its SHA-256 hash.
+- One entry per node with bindings, keyed by CausalJSON node ID.
+- The active alias and all alternatives.
+- Each alternative’s type and existing type-specific fields.
+- Embedded JSON and its existing SHA-256 where available.
+- PhenotypeLibrary repository, phenotype ID, commit and resolution state where applicable.
+- Demographics column bindings.
+
+A graph with no bindings still gets a valid `phenotypes.json` with an empty bindings array. This makes the bundle structure predictable.
+
+A PhenotypeLibrary binding may remain a **reference**. The exporter will not fetch remote definitions automatically. Consequently, a bundle with unresolved references is portable as a record, but not guaranteed to be executable offline.
+
+### `package-state.json`
+
+A versioned companion document containing:
+
+- The associated CausalJSON filename and SHA-256 hash.
+- Original package study metadata, including the package’s study version.
+- Each node’s optional OMOP concept ID and domain.
+- Package roles not fully expressible in CausalJSON, including `adjusted` and `selected`.
+- Saved adjustment sets, keyed by node IDs.
+- Enough information to restore the graph object faithfully.
+
+Information represented in both files must agree. On import, conflicting graph and companion data is an error—not something to silently choose between.
+
+## 3. Stable node and file identifiers
+
+### Node IDs
+
+CausalJSON node IDs have stricter character rules than the package’s node names. For example, `"Type 2 diabetes"` is a valid label but not a valid CausalJSON node ID.
+
+- Assign each node a CausalJSON-safe ID derived deterministically from its name, using a fixed hash-based scheme.
+- Store and reuse IDs when importing and re-exporting a bundle.
+- Use node IDs—not labels—to connect the three files.
+- Detect and reject duplicate IDs, duplicate labels that the current package cannot represent, and broken references.
+- Treat IDs as **local to a graph**, not as universal identifiers for a medical construct.
+
+Node renaming and cross-version identity management are not currently exposed by the package. This plan does not introduce them; a future library will need an explicit versioning policy.
+
+### Descriptive filenames
+
+The exporter takes an explicit slug such as `diabetes-kidney`:
+
+```text
+<destination>/<slug>/
+  <slug>.causal.json
+  phenotypes.json
+  package-state.json
+```
+
+Restrict the slug to safe lowercase letters, digits and hyphens. Reject path separators, empty values and unsafe names. The slug is a filename, not a claim that the graph has a globally unique identifier.
+
+## 4. Proposed package API
+
+### Export
+
+```r
+exportGraphBundle(
+  omopCausalGraph,
+  directory,
+  slug,
+  description = NULL,
+  authors = NULL,
+  license
+)
+```
+
+- `omopCausalGraph`: an `OmopCausalGraph`.
+- `directory`: existing destination parent directory.
+- `slug`: safe name for the new bundle directory and CausalJSON file.
+- `description`: optional override; otherwise use the graph’s existing description.
+- `authors`: optional structured author list; otherwise use the existing author if available.
+- `license`: required SPDX licence identifier supplied by the user.
+- Returns the created bundle directory invisibly.
+
+The function validates all inputs and builds the three documents before writing. It refuses to overwrite an existing bundle directory. It writes into a temporary sibling directory and renames it into place only after all files have been successfully generated and validated.
+
+### Import
+
+```r
+importGraphBundle(directory)
+```
+
+- `directory`: a bundle directory.
+- Returns a new `OmopCausalGraph`.
+- Requires exactly one `*.causal.json` file and both companion files.
+- Checks schema versions, graph hashes, node references and consistency before reconstructing the object.
+- Rejects unsupported graph types and unsupported fields that would otherwise be silently discarded.
+
+This importer is for **bundles produced by this package**, not a general-purpose importer for every valid CausalJSON document. General OpenCausal import can be a later feature.
+
+## 5. Code changes
+
+| File | Change |
+|---|---|
+| `R/AddNode.R` | Default `conceptId` to `NA_integer_`; validate an ID if provided. Preserve the existing single-ID interface. |
+| `R/AddNodesFromCsv.R` | Make `conceptId` column optional; missing or blank values become `NA`. Retain all-or-nothing validation. |
+| `R/OmopCausalGraph.R` | Retain stable export node IDs and provide internal restoration of original metadata, including creation time. Preserve existing public access patterns where possible. |
+| `R/ExportGraphBundle.R` **new** | Validate inputs, create the three documents, and safely write the bundle. |
+| `R/ImportGraphBundle.R` **new** | Validate and reconstruct a graph from a package-produced bundle. |
+| `R/GraphBundleFormat.R` **new** | Internal conversion, ID generation, cross-reference checks and version handling. |
+| `inst/schema/` **new** | Bundle the pinned CausalJSON 0.2 schema, its licence/provenance, and schemas for the two companion files. |
+| `tests/testthat/` | Add export, import, validation, compatibility and failure-case tests. |
+| `man/`, `NAMESPACE` | Regenerate documentation and exports. |
+| `overview.qmd`, package documentation | Explain the bundle, metadata requirements and limitations; retain documentation of the legacy lockfile. |
+
+The old lockfile exporter also needs a targeted regression check for nodes with missing concept IDs: it currently constructs an Athena URL directly from `conceptId`. Its handling of missing IDs must be corrected without changing the existing API.
+
+## 6. Validation and tests
+
+The implementation should validate both the **file formats** and the **relationships between files**.
+
+1. Validate exported CausalJSON against the pinned official **JSON Schema draft 2020-12** schema. Select and verify a compatible validator; do not assume an older R JSON Schema validator supports this draft.
+2. Validate each companion document against its versioned schema.
+3. Independently check rules JSON Schema alone does not enforce: unique node IDs, valid edge endpoints, acyclicity and valid companion references.
+4. Verify the SHA-256 graph reference in each companion file.
+5. Round-trip a graph and compare:
+   - Node names, concept IDs and domains, including missing IDs.
+   - Edges and evidence.
+   - All roles and adjustment sets.
+   - All phenotype types, alternatives, active alias, embedded JSON and hashes.
+   - Study metadata and creation time.
+6. Cover empty graphs, unbound nodes, unresolved references, special-character node names and stable IDs across repeated exports.
+7. Test errors for missing required publication metadata, malformed JSON, mismatched hashes, invalid references, unsupported schema versions and existing destination directories.
+8. Keep tests for the existing lockfile API to prevent regressions.
+
+## 7. Execution checklist
+
+1. [x] Make scalar `conceptId` optional in node and CSV creation; update existing lockfile handling for missing IDs.
+2. [x] Define and document the two companion schemas and their versioning rules.
+3. [x] Pin the official CausalJSON 0.2 schema and verify a draft-2020-12 validation strategy.
+4. [x] Implement stable node ID generation and preservation.
+5. [x] Implement CausalJSON and companion document conversion.
+6. [x] Implement safe bundle export with explicit publication metadata.
+7. [x] Implement strict bundle import and cross-file consistency checks.
+8. [x] Add independent schema, round-trip, edge-case and legacy regression tests.
+9. [x] Update generated R documentation and `overview.qmd`.
+10. [x] Run the package test suite and verify the overview render.

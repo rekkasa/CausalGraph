@@ -1,13 +1,41 @@
-make_test_dag <- function() {
-  dag <- emptyOmopDag("TestStudy")
-  dag <- addNode(dag, "Confounder", 1L, "Condition")
-  dag <- addNode(dag, "Exposure",   2L, "Drug")
-  dag <- addNode(dag, "Outcome",    3L, "Condition")
-  dag <- addNode(dag, "Selected",   4L, "Observation")
-  dag <- addCausal(dag, "Confounder", c("Exposure", "Outcome"))
-  dag <- addCausal(dag, "Exposure",  "Outcome")
-  dag <- setExposure(dag,  "Exposure")
-  dag <- setOutcome(dag,   "Outcome")
-  dag <- setSelected(dag,  "Selected")
-  dag
+makeTestOmopCausalGraph <- function() {
+  omopCausalGraph <- emptyOmopCausalGraph("TestStudy")
+  omopCausalGraph <- addNode(omopCausalGraph, "Confounder", 1L, "Condition")
+  omopCausalGraph <- addNode(omopCausalGraph, "Exposure",   2L, "Drug")
+  omopCausalGraph <- addNode(omopCausalGraph, "Outcome",    3L, "Condition")
+  omopCausalGraph <- addNode(omopCausalGraph, "Selected",   4L, "Observation")
+  omopCausalGraph <- addCausal(omopCausalGraph, "Confounder", c("Exposure", "Outcome"))
+  omopCausalGraph <- addCausal(omopCausalGraph, "Exposure",  "Outcome")
+  omopCausalGraph <- setExposure(omopCausalGraph,  "Exposure")
+  omopCausalGraph <- setOutcome(omopCausalGraph,   "Outcome")
+  omopCausalGraph <- setSelected(omopCausalGraph,  "Selected")
+  omopCausalGraph
+}
+
+makeLargeTestOmopCausalGraph <- function() {
+  omopCausalGraph <- emptyOmopCausalGraph("LargeTestStudy")
+  omopCausalGraph <- addNode(omopCausalGraph, "Exposure",  1L,  "Drug")
+  omopCausalGraph <- addNode(omopCausalGraph, "Outcome",   2L,  "Condition")
+  omopCausalGraph <- addNode(omopCausalGraph, "Conf1",     3L,  "Condition")
+  omopCausalGraph <- addNode(omopCausalGraph, "Conf2",     4L,  "Condition")
+  omopCausalGraph <- addNode(omopCausalGraph, "Conf3",     5L,  "Observation")
+  omopCausalGraph <- addNode(omopCausalGraph, "Med1",      6L,  "Drug")
+  omopCausalGraph <- addNode(omopCausalGraph, "Med2",      7L,  "Condition")
+  omopCausalGraph <- addNode(omopCausalGraph, "Cov1",      8L,  "Observation")
+  omopCausalGraph <- addNode(omopCausalGraph, "Cov2",      9L,  "Condition")
+  omopCausalGraph <- addNode(omopCausalGraph, "Cov3",      10L, "Drug")
+  omopCausalGraph <- addNode(omopCausalGraph, "U1",        11L, "Observation")
+  omopCausalGraph <- addNode(omopCausalGraph, "U2",        12L, "Condition")
+  omopCausalGraph <- addCausal(omopCausalGraph, "Conf1",    c("Exposure", "Outcome"))
+  omopCausalGraph <- addCausal(omopCausalGraph, "Conf2",    c("Exposure", "Outcome"))
+  omopCausalGraph <- addCausal(omopCausalGraph, "Conf3",    "Exposure")
+  omopCausalGraph <- addCausal(omopCausalGraph, "Exposure", c("Med1", "Med2", "Outcome"))
+  omopCausalGraph <- addCausal(omopCausalGraph, "Med1",     "Outcome")
+  omopCausalGraph <- addCausal(omopCausalGraph, "Med2",     "Outcome")
+  omopCausalGraph <- addCausal(omopCausalGraph, "U1",       c("Conf1", "Cov1"))
+  omopCausalGraph <- addCausal(omopCausalGraph, "U2",       c("Conf2", "Cov2"))
+  omopCausalGraph <- addCausal(omopCausalGraph, "Cov3",     "Exposure")
+  omopCausalGraph <- setExposure(omopCausalGraph, "Exposure")
+  omopCausalGraph <- setOutcome(omopCausalGraph,  "Outcome")
+  omopCausalGraph
 }

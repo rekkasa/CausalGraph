@@ -1,20 +1,32 @@
 test_that("plotDag returns a ggplot object", {
-  dag <- make_test_dag()
-  p   <- plotDag(dag)
+  omopCausalGraph <- makeTestOmopCausalGraph()
+  p <- plotOmopCausalGraph(omopCausalGraph)
   expect_s3_class(p, "ggplot")
 })
 
-test_that("plotDag does not error with custom node_colors", {
-  dag <- make_test_dag()
-  expect_no_error(plotDag(dag, node_colors = c(exposure = "#ff0000")))
+test_that("plotOmopCausalGraph does not error with custom nodeColors", {
+  omopCausalGraph <- makeTestOmopCausalGraph()
+  expect_no_error(plotOmopCausalGraph(omopCausalGraph, nodeColors = c(exposure = "#ff0000")))
 })
 
 test_that("plotDag result supports + extension", {
-  dag <- make_test_dag()
-  p   <- plotDag(dag) + ggplot2::ggtitle("Extended")
+  omopCausalGraph <- makeTestOmopCausalGraph()
+  p   <- plotOmopCausalGraph(omopCausalGraph) + ggplot2::ggtitle("Extended")
   expect_s3_class(p, "ggplot")
 })
 
-test_that("plotDag errors on non-OmopDag", {
-  expect_error(plotDag(list()), "OmopDag")
+test_that("plotDag errors on non-OmopCausalGraph", {
+  expect_error(plotOmopCausalGraph(list()), "OmopCausalGraph")
+})
+
+test_that("plotOmopCausalGraph large-graph path returns a ggplot object", {
+  omopCausalGraph <- makeLargeTestOmopCausalGraph()
+  p <- plotOmopCausalGraph(omopCausalGraph)
+  expect_s3_class(p, "ggplot")
+})
+
+test_that("plotOmopCausalGraph large-graph result supports + extension", {
+  omopCausalGraph <- makeLargeTestOmopCausalGraph()
+  p <- plotOmopCausalGraph(omopCausalGraph) + ggplot2::ggtitle("Large graph")
+  expect_s3_class(p, "ggplot")
 })

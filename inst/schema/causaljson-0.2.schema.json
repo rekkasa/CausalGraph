@@ -1,0 +1,431 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencausal.org/causaljson/0.2/causaljson.schema.json",
+  "title": "Open Causal Graph Format (CausalJSON) 0.2",
+  "description": "A tool-neutral JSON representation of a causal graph. Covers DAGs, ADMGs, MAGs and causal loop diagrams with one edge model, and carries the scholarly metadata needed to cite and credit a graph. See SPEC.md for the normative prose, the mapping tables and the structural rules that JSON Schema cannot express.",
+  "type": "object",
+  "required": ["$schema", "graph", "nodes", "edges"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "Canonical URL of the CausalJSON schema version this document conforms to. The version is the path segment, e.g. .../causaljson/0.2/causaljson.schema.json.",
+      "type": "string",
+      "format": "uri"
+    },
+    "graph": {
+      "$ref": "#/$defs/graphMetadata",
+      "description": "Everything that is true of the graph as a whole: identity, credit, licensing, provenance and the layout frame."
+    },
+    "nodes": {
+      "description": "The variables, constructs or factors of the graph. Array order is not significant; `id` is the identity.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/node" }
+    },
+    "edges": {
+      "description": "Asserted relationships. An edge in this array is a positive claim that the relationship exists, with the semantics given by `type`.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/edge" }
+    },
+    "excluded_edges": {
+      "description": "Pairs considered and deliberately left out: an assertion that no direct causal relationship exists between the two, in either direction. In a causal graph this is a stronger claim than any drawn edge. Never render these as edges.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/excludedEdge" }
+    }
+  },
+
+  "$defs": {
+
+    "graphMetadata": {
+      "type": "object",
+      "required": ["title", "description", "type", "created", "authors", "license"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "Identifier of the graph within the issuing system. Platform-local: nothing inside the document refers to it, and a graph exchanged as a file need not have one.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+          "examples": ["k3m9x2qp"]
+        },
+        "doi": {
+          "description": "Registered DOI of this graph, bare: no https://doi.org/ prefix and no 'doi:'.",
+          "type": "string",
+          "pattern": "^10\\.[0-9]{4,9}/[^\\s]+$",
+          "examples": ["10.83031/k3m9x2qp"]
+        },
+        "version": {
+          "description": "Version of this graph record, counting from 1, in the way preprint servers number versions (v1, v2, v3). Version lineage across DOIs is registry state, not file content.",
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        },
+        "title": {
+          "description": "Human-readable title of the graph.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "description": {
+          "description": "What the graph represents: purpose, context, scope, and the assumptions a reader needs in order to use it correctly.",
+          "type": "string",
+          "minLength": 1
+        },
+        "research_question": {
+          "description": "The causal question the graph was drawn to answer, in one sentence.",
+          "type": "string"
+        },
+        "type": {
+          "description": "The class of causal graph, which fixes how its edges are to be read and which edge types are legal (see the profiles in SPEC.md). Not derivable from the structure: a MAG with no latent confounding is a set of directed acyclic edges, exactly like a DAG, but its edges mean 'ancestor' rather than 'direct cause'. 'pdag' is a partially oriented graph - some arrows resolved, some not - which covers a CPDAG and a graph still being worked on. 'other' is the explicit escape for anything else.",
+          "type": "string",
+          "enum": ["dag", "admg", "mag", "pag", "pdag", "cld", "other"]
+        },
+        "created": {
+          "description": "When this version of the graph was created (ISO 8601 date-time, UTC recommended). There is no `modified`: a revision is a new version with its own `created`.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "authors": {
+          "description": "The people or organisations credited as authors of the graph: exactly those who appear in its citation. Array order is the citation order and is significant. Maps to DataCite `creators`.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/agent" }
+        },
+        "submitter": {
+          "$ref": "#/$defs/agent",
+          "description": "The single person who deposited this record. Not part of the citation. Maps to a DataCite `contributors` entry with contributorType 'Other'. Optional here because submission is a registry event, not a property of a graph; the Open Causal registry profile requires it."
+        },
+        "license": {
+          "description": "SPDX licence identifier for the graph content, e.g. 'CC-BY-4.0', 'CC0-1.0'. Case-sensitive, as SPDX defines it.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9.+-]+$",
+          "examples": ["CC-BY-4.0", "CC0-1.0"]
+        },
+        "rights_url": {
+          "description": "URL of the licence deed, or of bespoke terms when no SPDX identifier applies.",
+          "type": "string",
+          "format": "uri"
+        },
+        "publisher": {
+          "description": "The repository or platform that issued this record, e.g. 'Open Causal'. Maps to DataCite `publisher`, which is a required property there.",
+          "type": "string"
+        },
+        "related_identifiers": {
+          "description": "Other resources this graph relates to: the evidence it rests on, the paper that documents it, the dataset it was learned from, an earlier version. Identifiers and relation vocabulary follow DataCite.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/relatedIdentifier" }
+        },
+        "references": {
+          "description": "The works the graph rests on, as a bibliography: one citation per entry, in order, in whatever style it was written. Unlike `related_identifiers`, an entry needs no identifier - an unpublished report or a book without an ISBN belongs here too. A reference that has an identifier is also listed in `related_identifiers`, which is what DataCite receives. Not to be confused with `edge.references`, which holds CURIEs or URLs supporting a single edge.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "statistical_unit": {
+          "description": "The unit the graph's variables are defined on, e.g. 'individual', 'household', 'clinic', 'country-year'. Whether a study's unit of analysis matches this decides whether the graph applies at all.",
+          "type": "string"
+        },
+        "population": {
+          "description": "The target population and setting the graph is claimed to hold for, e.g. 'adults aged 40-70 in Dutch primary care'.",
+          "type": "string"
+        },
+        "language": {
+          "description": "BCP 47 language tag for the human-readable text in this document (title, labels, descriptions).",
+          "type": "string",
+          "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$",
+          "default": "en"
+        },
+        "provenance": {
+          "description": "How the graph came to exist, in prose: expert workshops, a literature review, a discovery algorithm and its settings, a graph adapted from elsewhere.",
+          "type": "string"
+        },
+        "layout": {
+          "$ref": "#/$defs/layout",
+          "description": "The coordinate frame that node `position` values and edge `curvature` are expressed in."
+        }
+      }
+    },
+
+    "node": {
+      "type": "object",
+      "required": ["id", "label"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/idToken",
+          "description": "Identifier of the node, unique within the document. Restricted to characters that survive a round trip through DAGitty, DOT, R and Python without quoting."
+        },
+        "label": {
+          "description": "Human-readable name of the variable or factor, as it should be displayed. Unrestricted text.",
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "description": "What the node stands for, precisely enough that another researcher would operationalise it the same way.",
+          "type": "string"
+        },
+        "role": {
+          "description": "The author's designation of the node in the causal question. Deliberately excludes confounder / mediator / collider: those are properties of a path relative to an exposure-outcome pair, computed from the structure rather than declared.",
+          "type": "string",
+          "enum": ["exposure", "outcome", "covariate"],
+          "default": "covariate"
+        },
+        "unmeasured": {
+          "description": "True when the variable is not present in the data the graph is meant to be used with: DAGitty's latent / unobserved, the Open Causal builder's unobserved. Named for the claim it makes ('unmeasured confounding'), avoiding 'latent', which in SEM means a construct measured through indicators.",
+          "type": "boolean",
+          "default": false
+        },
+        "variable_type": {
+          "description": "Measurement scale of the variable.",
+          "type": "string",
+          "enum": ["binary", "categorical", "ordinal", "continuous", "count", "time_to_event", "composite", "other"]
+        },
+        "unit": {
+          "description": "Unit of measurement. Free text; UCUM codes recommended where they fit ('kg/m2', 'mm[Hg]', 'mg/dL'), plain words where they do not ('cigarettes/day', 'CES-D score').",
+          "type": "string"
+        },
+        "time_point": {
+          "description": "Occasion of measurement in a longitudinal graph, counting from 0 (0 = baseline, 1 = the next wave, and so on). Only the ordering carries causal meaning: no directed edge may run from a higher time point to a lower one. Two nodes sharing a `label` at different time points are the same variable measured twice.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "identifiers": {
+          "description": "Links to controlled vocabularies and ontologies, as CURIEs with a Bioregistry / identifiers.org prefix. This is what makes nodes comparable across graphs from different depositors.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/curie" },
+          "examples": [["snomedct:22298006", "mesh:D001835", "wikidata:Q11466"]]
+        },
+        "position": {
+          "$ref": "#/$defs/position",
+          "description": "Layout coordinates, in the frame declared by graph.layout."
+        }
+      }
+    },
+
+    "edge": {
+      "type": "object",
+      "required": ["source", "target", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/idToken",
+          "description": "id of the node at the tail end of the edge as written."
+        },
+        "target": {
+          "$ref": "#/$defs/idToken",
+          "description": "id of the node at the head end of the edge as written."
+        },
+        "type": {
+          "description": "Edge semantics, defined by the mark at each end (see the mark table in SPEC.md). directed (A -> B): A is a direct cause of B. bidirected (A <-> B): an unmeasured common cause of both, NOT mutual causation and NOT an undetermined direction. undirected (A -- B): adjacent, orientation not determined. partially_directed (A o-> B): B is not a cause of A; either A causes B or they share a latent cause. nondirected (A o-o B): adjacent, both endpoints undetermined. partially_undirected (A o- B): A is not a cause of B, the other end undetermined. The last three carry the partially oriented marks produced by FCI-family algorithms for PAGs.",
+          "type": "string",
+          "enum": [
+            "directed", "bidirected", "undirected",
+            "partially_directed", "nondirected", "partially_undirected"
+          ]
+        },
+        "sign": {
+          "description": "Sign of the effect in the direction of the arrow. 'ambiguous' means the sign is known to depend on context or on the level of other variables; an absent `sign` means it has not been stated. Required by the CLD profile. Renderers draw positive as + (or S) and negative as - (or O); the symbols are display, not data.",
+          "type": "string",
+          "enum": ["positive", "negative", "ambiguous"]
+        },
+        "strength": {
+          "description": "How strong the effect is. A single number on whatever scale the author is working in - a standardised path coefficient (DAGitty's beta), a qualitative 1-5 weight (Kumu's connection strength), an effect estimate - so state the scale in `justification` whenever the number is meant to be read quantitatively. Deliberately one field: a scale, a unit and an interval belong to the paper cited in `references`.",
+          "type": "number",
+          "examples": [0.62, 3]
+        },
+        "delayed": {
+          "description": "True when the effect arrives materially later than the other effects in the graph: the hash marks on a causal loop diagram arrow. Binary, as it is in every CLD ever drawn; how long the delay is belongs in `justification`.",
+          "type": "boolean",
+          "default": false
+        },
+        "justification": {
+          "description": "Why this edge is in the graph: the reasoning, evidence or expert judgement behind it. The field that makes a graph reusable, and the one most often lost in exchange.",
+          "type": "string"
+        },
+        "references": {
+          "description": "Sources supporting this edge, as CURIEs ('doi:10.1093/ije/dyaa213', 'pmid:33269396') or URLs.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/reference" }
+        },
+        "curvature": {
+          "description": "Bend of the drawn edge, as a quadratic Bezier curve: its control point is the midpoint of the straight source-to-target line moved perpendicular to it by curvature x (distance between the endpoints), towards (dy, -dx) where (dx, dy) = target - source in the frame declared by graph.layout. In screen coordinates a positive value bows the edge to the left of its direction of travel as drawn. A fraction rather than a distance, so it survives rescaling. 0 or absent means a straight line, and renderers may ignore it entirely.",
+          "type": "number",
+          "default": 0,
+          "examples": [0.2, -0.15]
+        }
+      }
+    },
+
+    "excludedEdge": {
+      "type": "object",
+      "description": "An assertion that no direct causal relationship exists between this pair, in either direction. No id, no type and no sign: nothing is being claimed except absence.",
+      "required": ["source", "target"],
+      "additionalProperties": false,
+      "properties": {
+        "source": { "$ref": "#/$defs/idToken" },
+        "target": { "$ref": "#/$defs/idToken" },
+        "justification": {
+          "description": "Why no direct relationship is assumed. An exclusion without a reason is indistinguishable from an oversight, which is the whole point of recording it.",
+          "type": "string"
+        },
+        "references": {
+          "description": "Sources supporting the exclusion, as CURIEs or URLs.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/reference" }
+        }
+      }
+    },
+
+    "agent": {
+      "type": "object",
+      "description": "A person or an organisation. Give given_name and family_name for people; give `name` alone for organisations and for anyone whose name does not split that way.",
+      "anyOf": [
+        { "required": ["family_name"] },
+        { "required": ["name"] }
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "given_name": {
+          "description": "Given (first) name or names.",
+          "type": "string",
+          "minLength": 1
+        },
+        "family_name": {
+          "description": "Family (last) name.",
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "description": "Full name as it should be displayed: for organisations, mononyms, and names that do not split into given and family parts. Omit when given_name and family_name are both present.",
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "description": "Only needed to tell an organisational author from a person with a single name; maps to DataCite nameType.",
+          "type": "string",
+          "enum": ["person", "organisation"],
+          "default": "person"
+        },
+        "orcid": {
+          "description": "ORCID iD, bare, in 0000-0000-0000-0000 form. The final character may be X, which is a real check digit and not a typo.",
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{4}-[0-9]{4}-[0-9]{3}[0-9X]$"
+        },
+        "affiliations": {
+          "description": "Affiliations at the time the graph was made.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "ror": {
+                "description": "Research Organization Registry id, as a URL.",
+                "type": "string",
+                "pattern": "^https://ror\\.org/0[a-hj-km-np-tv-z0-9]{6}[0-9]{2}$"
+              }
+            }
+          }
+        }
+      }
+    },
+
+    "relatedIdentifier": {
+      "type": "object",
+      "description": "A related resource, modelled on DataCite relatedIdentifiers.",
+      "required": ["identifier", "scheme"],
+      "additionalProperties": false,
+      "properties": {
+        "identifier": {
+          "description": "The identifier itself: bare for DOIs (10.xxxx/yyyy), a full URL for URLs.",
+          "type": "string",
+          "minLength": 1
+        },
+        "scheme": {
+          "description": "Identifier scheme, from DataCite's relatedIdentifierType list.",
+          "type": "string",
+          "enum": ["DOI", "URL", "PMID", "arXiv", "ISBN", "Handle", "URN", "ARK"]
+        },
+        "relation_type": {
+          "description": "How this graph relates to the resource, from the DataCite relationType vocabulary. Omitted means 'References', i.e. the resource is a source of information for this graph.",
+          "type": "string",
+          "default": "References",
+          "enum": [
+            "IsCitedBy", "Cites", "IsSupplementTo", "IsSupplementedBy",
+            "IsContinuedBy", "Continues", "Describes", "IsDescribedBy",
+            "HasMetadata", "IsMetadataFor", "HasVersion", "IsVersionOf",
+            "IsNewVersionOf", "IsPreviousVersionOf", "IsPartOf", "HasPart",
+            "IsPublishedIn", "IsReferencedBy", "References", "IsDocumentedBy",
+            "Documents", "IsCompiledBy", "Compiles", "IsVariantFormOf",
+            "IsOriginalFormOf", "IsIdenticalTo", "IsReviewedBy", "Reviews",
+            "IsDerivedFrom", "IsSourceOf", "IsRequiredBy", "Requires",
+            "Obsoletes", "IsObsoletedBy", "IsCollectedBy", "Collects",
+            "IsTranslationOf", "HasTranslation"
+          ]
+        },
+        "title": {
+          "description": "Title of the related resource, cached so a record page can render without resolving every identifier.",
+          "type": "string"
+        },
+        "publication_year": {
+          "type": "integer",
+          "minimum": 1500,
+          "maximum": 2200
+        }
+      }
+    },
+
+    "layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "coordinate_system": {
+          "description": "Direction of the y axis. 'screen' means y grows downward (SVG, Cytoscape, the DAGitty GUI); 'cartesian' means y grows upward (ggplot and most plotting libraries). Getting this wrong flips every graph vertically, so it is stated rather than assumed.",
+          "type": "string",
+          "enum": ["screen", "cartesian"],
+          "default": "screen"
+        },
+        "bounding_box": {
+          "description": "The drawing area the positions are expressed in. Equivalent to DAGitty's bb=\"min_x,min_y,max_x,max_y\".",
+          "type": "object",
+          "required": ["min_x", "min_y", "max_x", "max_y"],
+          "additionalProperties": false,
+          "properties": {
+            "min_x": { "type": "number" },
+            "min_y": { "type": "number" },
+            "max_x": { "type": "number" },
+            "max_y": { "type": "number" }
+          }
+        }
+      }
+    },
+
+    "position": {
+      "type": "object",
+      "required": ["x", "y"],
+      "additionalProperties": false,
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" }
+      }
+    },
+
+    "idToken": {
+      "description": "An identifier that round-trips through DAGitty, DOT, R and Python without quoting or renaming.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_]{1,64}$"
+    },
+
+    "curie": {
+      "description": "A compact URI: a registered prefix, a colon, and a local identifier. Prefixes follow Bioregistry / identifiers.org.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*:[^\\s]+$",
+      "examples": ["snomedct:22298006", "mesh:D001835", "loinc:39156-5"]
+    },
+
+    "reference": {
+      "description": "A pointer to a source: a CURIE ('doi:10.1093/ije/dyaa213', 'pmid:33269396', 'arxiv:2301.00001') or a URL.",
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\s]+$",
+      "examples": ["doi:10.1093/ije/dyaa213", "pmid:33269396", "https://example.org/report.pdf"]
+    }
+  }
+}

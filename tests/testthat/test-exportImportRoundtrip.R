@@ -1,5 +1,22 @@
+test_that("export/import round-trip preserves nodes without concept IDs", {
+  dag <- emptyOmopCausalGraph("Unanchored study")
+  dag <- addNode(dag, "Construct without concept")
+  dag <- addNode(dag, "Anchored construct", 123L, "Condition")
+  dag <- addCausal(dag, "Anchored construct", "Construct without concept")
+
+  path <- withr::local_tempfile(fileext = ".json")
+  exportOmopCausalGraph(dag, path)
+  lockfileText <- paste(readLines(path, warn = FALSE), collapse = "\n")
+  expect_false(grepl("terms/NA", lockfileText, fixed = TRUE))
+
+  restored <- importOmopCausalGraph(path)
+  expect_true(is.na(restored$constructs()$conceptId[1]))
+  expect_equal(restored$constructs()$conceptId[2], 123L)
+  expect_equal(nrow(restored$edges()), 1L)
+})
+
 test_that("export/import round-trip preserves structure and SHA-256", {
-  dag <- make_test_dag()
+  dag <- makeTestOmopCausalGraph()
   json <- '{"ConceptSets":[],"PrimaryCriteria":{"CriteriaList":[]}}'
   dag <- bindPhenotype(dag, "Exposure",   type = "atlasJson", definition = json)
   dag <- bindPhenotype(dag, "Outcome",    type = "atlasJson", definition = json)
@@ -7,8 +24,8 @@ test_that("export/import round-trip preserves structure and SHA-256", {
   dag <- setAdjustmentSet(dag, "Exposure", "Outcome", index = 1L)
 
   path <- withr::local_tempfile(fileext = ".json")
-  exportOmopDag(dag, path)
-  dag2 <- importOmopDag(path)
+  exportOmopCausalGraph(dag, path)
+  dag2 <- importOmopCausalGraph(path)
 
   # constructs
   expect_equal(
@@ -35,7 +52,7 @@ test_that("export/import round-trip preserves structure and SHA-256", {
 
   # adjustment sets
   expect_equal(
-    dag$adjustment_sets()$Exposure__Outcome$nodes,
-    dag2$adjustment_sets()$Exposure__Outcome$nodes
+    dag$adjustmentSets()$Exposure__Outcome$nodes,
+    dag2$adjustmentSets()$Exposure__Outcome$nodes
   )
 })
