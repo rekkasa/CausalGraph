@@ -18,3 +18,4 @@ ideas/
 /.quarto/
 **/*.quarto_ipynb
 /.project/overview.html
+/test.R
