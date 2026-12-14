@@ -1,77 +1,77 @@
-#' Record the chosen minimal adjustment set for an exposure-outcome pair
+#' Record an adjustment strategy for an exposure-outcome pair
 #'
-#' @description
-#' Recomputes the available minimal adjustment sets for the given pair and
-#' records the analyst's choice by index. Must be called for every
-#' exposure-outcome pair before `executeCausalGraphPhenotypes()`.
+#' Recomputes and records the requested strategy. Choices are not refreshed
+#' automatically after graph or role changes. `index = 0L` records an empty
+#' set without checking its validity. Positive indices are no longer supported.
 #'
 #' @param causalGraph A `CausalGraph` object.
 #' @param exposure Name of the exposure node.
 #' @param outcome Name of the outcome node.
-#' @param index Integer index into the list returned by
-#'   `getMinimalAdjustmentSet()` for this pair. Use `0L` to record an empty
-#'   set (valid when exposure and outcome are d-separated).
-#'
+#' @param index Either `NULL` or `0L`, the unchecked empty-set override.
+#' @param type One of `"optimal"`, `"parents"`, or `"backdoor"`, or `NULL`.
 #' @return `causalGraph`, invisibly.
-#'
-#' @examples
-#' causalGraph <- emptyCausalGraph("Example")
-#' causalGraph <- addNode(causalGraph, "Confounder", 1L, "Condition")
-#' causalGraph <- addNode(causalGraph, "Exposure",   2L, "Drug")
-#' causalGraph <- addNode(causalGraph, "Outcome",    3L, "Condition")
-#' causalGraph <- addCausal(causalGraph, "Confounder", c("Exposure", "Outcome"))
-#' causalGraph <- addCausal(causalGraph, "Exposure",  "Outcome")
-#' causalGraph <- setExposure(causalGraph, "Exposure")
-#' causalGraph <- setOutcome(causalGraph,  "Outcome")
-#' causalGraph <- setAdjustmentSet(causalGraph, "Exposure", "Outcome", index = 1L)
-#'
 #' @family analytics
 #' @export
-setAdjustmentSet <- function(causalGraph, exposure, outcome, index) {
-  if (!inherits(causalGraph, "CausalGraph")) {
+setAdjustmentSet <- function(causalGraph, exposure, outcome, index = NULL,
+                             type = NULL) {
+  if (!inherits(x = causalGraph, what = "CausalGraph")) {
     stop("'causalGraph' must be a CausalGraph object.", call. = FALSE)
   }
-
-  roles     <- causalGraph$roles()
-  exposures <- roles$node[roles$role == "exposure"]
-  outcomes  <- roles$node[roles$role == "outcome"]
-
-  if (!exposure %in% exposures) {
-    stop(sprintf("'%s' is not an exposure node. Use setExposure() first.", exposure), call. = FALSE)
+  roles <- causalGraph$roles()
+  if (!is.character(x = exposure) || length(x = exposure) != 1L ||
+      is.na(x = exposure) ||
+      !exposure %in% roles$node[roles$role == "exposure"]) {
+    stop("'exposure' must name an exposure node.", call. = FALSE)
   }
-  if (!outcome %in% outcomes) {
-    stop(sprintf("'%s' is not an outcome node. Use setOutcome() first.", outcome), call. = FALSE)
+  if (!is.character(x = outcome) || length(x = outcome) != 1L ||
+      is.na(x = outcome) ||
+      !outcome %in% roles$node[roles$role == "outcome"]) {
+    stop("'outcome' must name an outcome node.", call. = FALSE)
   }
-
-  index <- as.integer(index)
-
-  availableSets <- tryCatch(
-    as.list(dagitty::adjustmentSets(causalGraph$dagittyGraph(),
-                                    exposure = exposure,
-                                    outcome  = outcome,
-                                    type     = "minimal")),
-    error = function(causalGraphError) list()
-  )
-
-  if (index == 0L) {
-    chosenNodes <- character(0)
+  if (is.null(x = type) == is.null(x = index)) {
+    stop("Supply exactly one of 'type' or 'index'.", call. = FALSE)
+  }
+  if (!is.null(x = index)) {
+    if (!is.numeric(x = index) || length(x = index) != 1L ||
+        is.na(x = index) || !is.finite(x = index) ||
+        index != trunc(x = index) || index < 0) {
+      stop("'index' must be the integer value 0.", call. = FALSE)
+    }
+    if (index > 0) {
+      stop("Positive 'index' values are unsupported; select 'type'.",
+           call. = FALSE)
+    }
+    chosen_nodes <- character(0)
+    index <- 0L
   } else {
-    if (length(availableSets) == 0L) {
-      stop(sprintf(
-        "No valid adjustment sets exist for '%s -> %s'. The query is unidentifiable.",
-        exposure, outcome
-      ), call. = FALSE)
+    permitted <- c("optimal", "parents", "backdoor")
+    if (!is.character(x = type) || length(x = type) != 1L ||
+        is.na(x = type) || !type %in% permitted) {
+      stop("'type' must be optimal, parents, or backdoor.", call. = FALSE)
     }
-    if (index < 1L || index > length(availableSets)) {
-      stop(sprintf(
-        "index %d is out of range; %d set(s) available for '%s -> %s'.",
-        index, length(availableSets), exposure, outcome
-      ), call. = FALSE)
+    result <- .get_pair_adjustment_sets(
+      dag = causalGraph$caugiGraph(),
+      roles = roles,
+      exposure = exposure,
+      outcome = outcome,
+      types = type
+    )[[type]]
+    if (is.null(x = result$nodes)) {
+      stop(
+        paste0(
+          "Strategy '", type, "' unavailable for '", exposure, " -> ",
+          outcome, "': ", result$reason
+        ),
+        call. = FALSE
+      )
     }
-    chosenNodes <- as.character(availableSets[[index]])
+    chosen_nodes <- result$nodes
+    index <- match(x = type, table = permitted)
   }
-
-  key <- paste0(exposure, "__", outcome)
-  causalGraph$setAdjustmentSetImpl(key, index, chosenNodes)
-  invisible(causalGraph)
+  causalGraph$setAdjustmentSetImpl(
+    key = paste0(exposure, "__", outcome),
+    index = index,
+    nodes = chosen_nodes
+  )
+  invisible(x = causalGraph)
 }

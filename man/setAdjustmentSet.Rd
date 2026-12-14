@@ -2,9 +2,9 @@
 % Please edit documentation in R/SetAdjustmentSet.R
 \name{setAdjustmentSet}
 \alias{setAdjustmentSet}
-\title{Record the chosen minimal adjustment set for an exposure-outcome pair}
+\title{Record an adjustment strategy for an exposure-outcome pair}
 \usage{
-setAdjustmentSet(causalGraph, exposure, outcome, index)
+setAdjustmentSet(causalGraph, exposure, outcome, index = NULL, type = NULL)
 }
 \arguments{
 \item{causalGraph}{A \code{CausalGraph} object.}
@@ -13,33 +13,21 @@ setAdjustmentSet(causalGraph, exposure, outcome, index)
 
 \item{outcome}{Name of the outcome node.}
 
-\item{index}{Integer index into the list returned by
-\code{getMinimalAdjustmentSet()} for this pair. Use \code{0L} to record an empty
-set (valid when exposure and outcome are d-separated).}
+\item{index}{Either \code{NULL} or \code{0L}, the unchecked empty-set override.}
+
+\item{type}{One of \code{"optimal"}, \code{"parents"}, or \code{"backdoor"}, or \code{NULL}.}
 }
 \value{
 \code{causalGraph}, invisibly.
 }
 \description{
-Recomputes the available minimal adjustment sets for the given pair and
-records the analyst's choice by index. Must be called for every
-exposure-outcome pair before \code{executeCausalGraphPhenotypes()}.
-}
-\examples{
-causalGraph <- emptyCausalGraph("Example")
-causalGraph <- addNode(causalGraph, "Confounder", 1L, "Condition")
-causalGraph <- addNode(causalGraph, "Exposure",   2L, "Drug")
-causalGraph <- addNode(causalGraph, "Outcome",    3L, "Condition")
-causalGraph <- addCausal(causalGraph, "Confounder", c("Exposure", "Outcome"))
-causalGraph <- addCausal(causalGraph, "Exposure",  "Outcome")
-causalGraph <- setExposure(causalGraph, "Exposure")
-causalGraph <- setOutcome(causalGraph,  "Outcome")
-causalGraph <- setAdjustmentSet(causalGraph, "Exposure", "Outcome", index = 1L)
-
+Recomputes and records the requested strategy. Choices are not refreshed
+automatically after graph or role changes. \code{index = 0L} records an empty
+set without checking its validity. Positive indices are no longer supported.
 }
 \seealso{
 Other analytics:
-\code{\link[=getMinimalAdjustmentSet]{getMinimalAdjustmentSet()}},
+\code{\link[=getAdjustmentSets]{getAdjustmentSets()}},
 \code{\link[=plotCausalGraph]{plotCausalGraph()}}
 }
 \concept{analytics}

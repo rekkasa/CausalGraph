@@ -42,6 +42,16 @@ show the API. The JSON is **not** a validated or executable cohort
 definition. Review adjustment sets and replace the example bindings with
 appropriate definitions before a real analysis.
 
+The native DAG and adjustment engine is `caugi`; installing it from source
+requires Rust/Cargo and `xz`. Dagitty is optional and is used only for the
+legacy import and inspection interfaces. The `optimal`, `parents`, and
+`backdoor` strategies return one result each, not an exhaustive enumeration.
+An unavailable strategy supplies a reason; an empty vector is a valid result.
+Role constraints are applied to backdoor searches and checked against the
+other two candidates. `index = 0L` records an empty set without validating it;
+positive numeric indices are no longer accepted. Recalculate choices after
+changing the graph or its roles.
+
 ``` r
 graph <- CausalGraph::emptyCausalGraph(
   name = "Illustrative treatment study",
@@ -76,21 +86,22 @@ CausalGraph::setOutcome(
   node = "Outcome"
 )
 
-sets <- CausalGraph::getMinimalAdjustmentSet(
+sets <- CausalGraph::getAdjustmentSets(
   causalGraph = graph
 )
 print(x = sets)
-# Review the candidates before choosing an index.
+# Review the candidates before choosing a strategy.
 graph <- CausalGraph::setAdjustmentSet(
   causalGraph = graph,
   exposure = "Treatment",
   outcome = "Outcome",
-  index = 1L
+  type = "backdoor"
 )
 
 # Illustrative JSON only: not a real cohort definition.
 example_json <- '{"ConceptSets":[],"PrimaryCriteria":{"CriteriaList":[]}}'
 graph <- CausalGraph::bindPhenotype(
+  causalGraph = graph,
   node = "Treatment",
   type = "atlasJson",
   definition = example_json

@@ -3,10 +3,10 @@
 #' @title CausalGraph: OMOP-anchored Causal DAG Container
 #'
 #' @description
-#' Central study container holding a `dagitty` graph, a construct dictionary
-#' anchored to OMOP Standard Concept IDs, a phenotype binding registry, and
-#' study metadata. All mutating methods return `invisible(self)` to enable
-#' pipe-friendly incremental construction.
+#' Central study container holding graph tables, a construct dictionary,
+#' a phenotype binding registry, and study metadata. Native `caugi` and
+#' legacy `dagitty` views are built on demand. All mutating methods return
+#' `invisible(self)` to enable pipe-friendly incremental construction.
 #'
 #' @field name Study name, mirrors `metadata$name`.
 #'
@@ -19,7 +19,6 @@ CausalGraph <- R6::R6Class(
   "CausalGraph",
 
   private = list(
-    dagittyGraph_    = NULL,
     constructs_      = NULL,
     edges_           = NULL,
     bindings_        = NULL,
@@ -84,7 +83,6 @@ CausalGraph <- R6::R6Class(
       )
       private$adjustmentSets_ <- list()
       private$nodeIds_        <- character(0)
-      private$dagittyGraph_   <- dagitty::dagitty("dag { }")
 
       invisible(self)
     },
@@ -117,8 +115,28 @@ CausalGraph <- R6::R6Class(
 
     # ---- Accessors --------------------------------------------------------
 
-    #' @description Return the `dagitty` graph object.
-    dagittyGraph = function() private$dagittyGraph_,
+    #' @description Build a fresh `caugi` DAG from the stored graph tables.
+    caugiGraph = function() {
+      .build_caugi_dag(
+        nodes_data = private$constructs_,
+        edges_data = private$edges_
+      )
+    },
+
+    #' @description Build an optional legacy `dagitty` inspection view.
+    dagittyGraph = function() {
+      if (!requireNamespace(package = "dagitty", quietly = TRUE)) {
+        stop(
+          "Install the 'dagitty' package to use dagittyGraph().",
+          call. = FALSE
+        )
+      }
+      rebuildDagitty(
+        nodesData = private$constructs_,
+        edgesData = private$edges_,
+        rolesData = private$roles_
+      )
+    },
 
     #' @description Return the constructs data frame.
     constructs = function() private$constructs_,
@@ -167,9 +185,6 @@ CausalGraph <- R6::R6Class(
           stats::setNames(newNodeId, name)
         )
       }
-      private$dagittyGraph_ <- rebuildDagitty(
-        private$constructs_, private$edges_, private$roles_
-      )
       invisible(self)
     },
 
@@ -183,9 +198,6 @@ CausalGraph <- R6::R6Class(
         data.frame(cause = cause, effect = effect,
                    evidence = if (is.na(evidence)) NA_character_ else evidence,
                    stringsAsFactors = FALSE)
-      )
-      private$dagittyGraph_ <- rebuildDagitty(
-        private$constructs_, private$edges_, private$roles_
       )
       invisible(self)
     },
@@ -212,9 +224,6 @@ CausalGraph <- R6::R6Class(
           data.frame(node = node, role = role, stringsAsFactors = FALSE)
         )
       }
-      private$dagittyGraph_ <- rebuildDagitty(
-        private$constructs_, private$edges_, private$roles_
-      )
       invisible(self)
     },
 

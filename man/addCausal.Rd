@@ -22,7 +22,7 @@ number of edges if length-1 or \code{NA}.}
 \description{
 Adds one or more directed edges (\code{cause -> effect}) to the DAG. Before
 inserting each edge, performs a depth-first cycle check (implemented in
-package code, not delegated to \code{dagitty}).
+package code, before building the native \code{caugi} graph).
 
 Vectorisation rules:
 \itemize{
@@ -47,6 +47,7 @@ Other construction:
 \code{\link[=addNode]{addNode()}},
 \code{\link[=addNodesFromCsv]{addNodesFromCsv()}},
 \code{\link[=emptyCausalGraph]{emptyCausalGraph()}},
+\code{\link[=fromCaugi]{fromCaugi()}},
 \code{\link[=fromDagitty]{fromDagitty()}}
 }
 \concept{construction}

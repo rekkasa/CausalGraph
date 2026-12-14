@@ -71,7 +71,14 @@ importCausalGraph <- function(path) {
   }
 
   for (edge in doc$edges) {
-    causalGraph$addEdgeImpl(
+    if (!is.character(x = edge$cause) || length(x = edge$cause) != 1L ||
+        is.na(x = edge$cause) || !nzchar(x = edge$cause) ||
+        !is.character(x = edge$effect) || length(x = edge$effect) != 1L ||
+        is.na(x = edge$effect) || !nzchar(x = edge$effect)) {
+      stop("Each lockfile edge must have a cause and effect.", call. = FALSE)
+    }
+    causalGraph <- addCausal(
+      causalGraph = causalGraph,
       cause    = edge$cause,
       effect   = edge$effect,
       evidence = edge$evidence %||% NA_character_

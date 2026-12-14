@@ -44,6 +44,7 @@ Other construction:
 \code{\link[=addEdgesFromCsv]{addEdgesFromCsv()}},
 \code{\link[=addNodesFromCsv]{addNodesFromCsv()}},
 \code{\link[=emptyCausalGraph]{emptyCausalGraph()}},
+\code{\link[=fromCaugi]{fromCaugi()}},
 \code{\link[=fromDagitty]{fromDagitty()}}
 }
 \concept{construction}

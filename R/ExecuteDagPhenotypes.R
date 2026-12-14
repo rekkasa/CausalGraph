@@ -136,19 +136,18 @@ executeCausalGraphPhenotypes <- function(causalGraph,
   roles     <- causalGraph$roles()
   exposures <- roles$node[roles$role == "exposure"]
   outcomes  <- roles$node[roles$role == "outcome"]
+  dag <- causalGraph$caugiGraph()
 
   for (exposure in exposures) {
     for (outcome in outcomes) {
-      availableSets <- tryCatch(
-        as.list(dagitty::adjustmentSets(
-          causalGraph$dagittyGraph(),
-          exposure = exposure,
-          outcome  = outcome,
-          type     = "minimal"
-        )),
-        error = function(causalGraphError) list()
+      available_set <- .get_pair_adjustment_sets(
+        dag = dag,
+        roles = roles,
+        exposure = exposure,
+        outcome = outcome,
+        types = "backdoor"
       )
-      if (length(availableSets) == 0L) {
+      if (is.null(x = available_set$backdoor$nodes)) {
         msg <- sprintf(
           paste0(
             "No valid adjustment set exists for '%s -> %s'. ",

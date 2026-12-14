@@ -1,8 +1,9 @@
 #' Check for selection bias in a CausalGraph
 #'
 #' @description
-#' Identifies nodes with the `selected` role and, for each exposure-outcome pair,
-#' enumerates backdoor paths opened by conditioning on those nodes.
+#' Reports up to the first 100 simple paths per pair whose text contains a
+#' selected node name. This is a bounded diagnostic, not a definitive test of
+#' opened backdoor paths or selection bias.
 #'
 #' @param causalGraph A `CausalGraph` object.
 #'
@@ -45,26 +46,17 @@ checkSelectionBias <- function(causalGraph) {
   outcomes  <- roles$node[roles$role == "outcome"]
   if (length(exposures) == 0L || length(outcomes) == 0L) return(emptyResult)
 
-  dagittyGraph <- causalGraph$dagittyGraph()
+  edges_data <- causalGraph$edges()
   rows     <- list()
 
   for (selectedNode in selectedNodes) {
-    conditionedGraph <- tryCatch(
-      dagitty::adjustmentSets(dagittyGraph, exposure = exposures[1], outcome = outcomes[1],
-                              adjust.for = selectedNode),
-      error = function(causalGraphError) NULL
-    )
-
     for (exposure in exposures) {
       for (outcome in outcomes) {
-        allPaths <- tryCatch(
-          dagitty::paths(dagittyGraph, from = exposure, to = outcome, directed = FALSE),
-          error = function(causalGraphError) list(paths = character(0))
+        pathStrings <- .selection_paths(
+          edges_data = edges_data,
+          exposure = exposure,
+          outcome = outcome
         )
-        pathStrings <- if (length(allPaths$paths) > 0)
-          as.character(allPaths$paths)
-        else
-          character(0)
 
         for (pathString in pathStrings) {
           if (grepl(selectedNode, pathString, fixed = TRUE)) {
@@ -82,4 +74,72 @@ checkSelectionBias <- function(causalGraph) {
   }
 
   if (length(rows) == 0L) emptyResult else do.call(rbind, rows)
+}
+
+#' @noRd
+.selection_paths <- function(edges_data, exposure, outcome) {
+  paths <- character(0)
+  quote_node <- function(node_name) {
+    if (grepl(pattern = "^[0-9a-zA-Z_.]+$", x = node_name)) {
+      return(node_name)
+    }
+    escaped <- gsub(pattern = '"', replacement = '\\"', x = node_name,
+                    fixed = TRUE)
+    paste0('"', escaped, '"')
+  }
+  visit <- function(node_name, visited, text) {
+    if (length(x = paths) >= 100L) {
+      return(invisible(x = NULL))
+    }
+    if (node_name == outcome) {
+      paths <<- c(paths, text)
+      return(invisible(x = NULL))
+    }
+    children <- .dagitty_node_order(
+      nodes = unique(x = edges_data$effect[edges_data$cause == node_name])
+    )
+    parents <- .dagitty_node_order(
+      nodes = unique(x = edges_data$cause[edges_data$effect == node_name])
+    )
+    for (neighbor in children) {
+      if (!neighbor %in% visited && length(x = paths) < 100L) {
+        visit(
+          node_name = neighbor,
+          visited = c(visited, neighbor),
+          text = paste0(text, " -> ", quote_node(node_name = neighbor))
+        )
+      }
+    }
+    for (neighbor in parents) {
+      if (!neighbor %in% visited && length(x = paths) < 100L) {
+        visit(
+          node_name = neighbor,
+          visited = c(visited, neighbor),
+          text = paste0(text, " <- ", quote_node(node_name = neighbor))
+        )
+      }
+    }
+    invisible(x = NULL)
+  }
+  visit(
+    node_name = exposure,
+    visited = exposure,
+    text = quote_node(node_name = exposure)
+  )
+  paths
+}
+
+# Dagitty's JavaScript traversal sorts node names by UTF-16 code units.
+#' @noRd
+.dagitty_node_order <- function(nodes) {
+  if (length(x = nodes) == 0L) {
+    return(nodes)
+  }
+  encoded <- iconv(x = enc2utf8(x = nodes), to = "UTF-16BE", toRaw = TRUE)
+  keys <- vapply(
+    X = encoded,
+    FUN = function(bytes) paste(as.character(x = bytes), collapse = ""),
+    FUN.VALUE = character(1)
+  )
+  nodes[order(keys, method = "radix")]
 }

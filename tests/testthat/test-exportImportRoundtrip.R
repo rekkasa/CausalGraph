@@ -18,13 +18,43 @@ test_that("export/import round-trip preserves nodes without concept IDs", {
   expect_equal(nrow(restored$edges()), 1L)
 })
 
+testthat::test_that("legacy lockfiles reject malformed and cyclic edges", {
+  graph <- emptyCausalGraph(name = "legacy")
+  graph <- addNode(causalGraph = graph, name = "X")
+  graph <- addNode(causalGraph = graph, name = "Y")
+  graph <- addCausal(causalGraph = graph, cause = "X", effect = "Y")
+  path <- withr::local_tempfile(fileext = ".json")
+  exportCausalGraph(causalGraph = graph, path = path)
+  original <- jsonlite::read_json(path = path, simplifyVector = FALSE)
+  cases <- list(
+    list(edge = list(cause = "X", effect = "missing"), message = "exist"),
+    list(edge = list(cause = "X", effect = "Y"), message = "already exists"),
+    list(edge = list(cause = "Y", effect = "X"), message = "cycle"),
+    list(edge = list(cause = "Y"), message = "cause and effect")
+  )
+  for (case in cases) {
+    document <- original
+    document$edges <- c(document$edges, list(case$edge))
+    jsonlite::write_json(
+      x = document,
+      path = path,
+      auto_unbox = TRUE,
+      null = "null"
+    )
+    testthat::expect_error(
+      object = importCausalGraph(path = path),
+      regexp = case$message
+    )
+  }
+})
+
 test_that("export/import round-trip preserves structure and SHA-256", {
   dag <- makeTestCausalGraph()
   json <- '{"ConceptSets":[],"PrimaryCriteria":{"CriteriaList":[]}}'
   dag <- bindPhenotype(dag, "Exposure",   type = "atlasJson", definition = json)
   dag <- bindPhenotype(dag, "Outcome",    type = "atlasJson", definition = json)
   dag <- bindPhenotype(dag, "Confounder", type = "atlasJson", definition = json)
-  dag <- setAdjustmentSet(dag, "Exposure", "Outcome", index = 1L)
+  dag <- setAdjustmentSet(dag, "Exposure", "Outcome", type = "optimal")
 
   path <- withr::local_tempfile(fileext = ".json")
   exportCausalGraph(dag, path)

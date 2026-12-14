@@ -5,24 +5,26 @@ Version: 0.1.0
 Authors@R: person("First", "Last", email = "p12kast@gmail.com", role = c("aut", "cre"))
 Description: Bridges causal directed acyclic graphs (DAGs) with OMOP Common Data
     Model (CDM) concept identifiers and executable phenotype definitions. The
-    central abstraction is a CausalGraph R6 class that holds a dagitty graph, a
+    central abstraction is a CausalGraph R6 class that holds a graph, a
     construct dictionary anchored to OMOP Standard Concept IDs, a phenotype
     binding registry, and study metadata in a single mutable object. The
     pipe-friendly API lets analysts incrementally build a study DAG, bind
-    executable phenotypes to nodes, compute minimal adjustment sets, and generate
+    executable phenotypes to nodes, calculate adjustment strategies, and generate
     the required or a configurable selection of phenotype cohorts in a target
     OMOP CDM. Graphs can be serialized as a single JSON-LD lockfile or as a
     validated CausalJSON 0.2 bundle with companion phenotype and package-state
     documents.
 License: Apache License (>= 2)
 Encoding: UTF-8
+Depends:
+    R (>= 4.2)
 LazyData: true
 Roxygen: list(markdown = TRUE)
 Config/testthat/edition: 3
 VignetteBuilder: knitr
 Imports:
     R6,
-    dagitty,
+    caugi (>= 1.4.0),
     ggplot2,
     ggraph,
     ggrepel,
@@ -30,6 +32,7 @@ Imports:
     jsonlite,
     openssl
 Suggests:
+    dagitty,
     Capr,
     CirceR,
     CohortGenerator,

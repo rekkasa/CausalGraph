@@ -4,7 +4,7 @@ test_that("validateCausalGraph passes for complete fixture with bindings and adj
   causalGraph <- bindPhenotype(causalGraph, "Exposure",   type = "atlasJson", definition = json)
   causalGraph <- bindPhenotype(causalGraph, "Outcome",    type = "atlasJson", definition = json)
   causalGraph <- bindPhenotype(causalGraph, "Confounder", type = "atlasJson", definition = json)
-  causalGraph <- setAdjustmentSet(causalGraph, "Exposure", "Outcome", index = 1L)
+  causalGraph <- setAdjustmentSet(causalGraph, "Exposure", "Outcome", type = "optimal")
   result <- validateCausalGraph(causalGraph)
   expect_true(result$checks$has_exposure$pass)
   expect_true(result$checks$has_outcome$pass)

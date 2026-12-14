@@ -1,4 +1,36 @@
 #' @noRd
+.build_caugi_dag <- function(nodes_data, edges_data) {
+  node_names <- nodes_data$name
+  if (!is.character(x = node_names) || anyNA(x = node_names) ||
+      any(!nzchar(x = trimws(x = node_names))) ||
+      anyDuplicated(x = node_names)) {
+    stop("Graph node names must be unique and nonempty.", call. = FALSE)
+  }
+  if (!is.character(x = edges_data$cause) ||
+      !is.character(x = edges_data$effect) ||
+      anyNA(x = edges_data$cause) || anyNA(x = edges_data$effect) ||
+      any(!edges_data$cause %in% node_names) ||
+      any(!edges_data$effect %in% node_names)) {
+    stop("Graph edges must reference existing nodes.", call. = FALSE)
+  }
+  if (any(edges_data$cause == edges_data$effect) ||
+      anyDuplicated(x = edges_data[, c("cause", "effect"), drop = FALSE])) {
+    stop("Graph edges must be unique and cannot be loops.", call. = FALSE)
+  }
+  graph <- caugi::caugi(
+    from = edges_data$cause,
+    edge = rep(x = "-->", times = nrow(x = edges_data)),
+    to = edges_data$effect,
+    nodes = node_names,
+    class = "DAG"
+  )
+  if (!caugi::is_dag(cg = graph, force_check = TRUE)) {
+    stop("Graph edges must be acyclic.", call. = FALSE)
+  }
+  graph
+}
+
+#' @noRd
 .coerceConceptId <- function(value) {
   if (length(value) != 1L) {
     stop("'conceptId' must be a single positive integer or NA.", call. = FALSE)

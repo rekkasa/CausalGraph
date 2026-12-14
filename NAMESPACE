@@ -12,8 +12,9 @@ export(emptyCausalGraph)
 export(executeCausalGraphPhenotypes)
 export(exportCausalGraph)
 export(exportGraphBundle)
+export(fromCaugi)
 export(fromDagitty)
-export(getMinimalAdjustmentSet)
+export(getAdjustmentSets)
 export(importCausalGraph)
 export(importGraphBundle)
 export(plotCausalGraph)
@@ -27,12 +28,6 @@ export(setSelected)
 export(setUnobserved)
 export(validateCausalGraph)
 importFrom(R6,R6Class)
-importFrom(dagitty,
-  adjustmentSets,
-  dagitty,
-  parents,
-  paths
-)
 importFrom(ggplot2,
   aes,
   labs,

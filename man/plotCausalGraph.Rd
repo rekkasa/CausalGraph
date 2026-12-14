@@ -65,7 +65,7 @@ p <- plotCausalGraph(causalGraph)
 }
 \seealso{
 Other analytics:
-\code{\link[=getMinimalAdjustmentSet]{getMinimalAdjustmentSet()}},
+\code{\link[=getAdjustmentSets]{getAdjustmentSets()}},
 \code{\link[=setAdjustmentSet]{setAdjustmentSet()}}
 }
 \concept{analytics}

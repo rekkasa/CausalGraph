@@ -44,7 +44,7 @@ make_bundle_test_graph <- function() {
   causalGraph <- setUnobserved(causalGraph, "Latent")
   causalGraph <- setAdjustmentSet(
     causalGraph, exposure = "Exposure", outcome = "Outcome",
-    index = 1L
+    type = "optimal"
   )
   causalGraph <- setAdjusted(causalGraph, "Confounder")
   causalGraph <- setSelected(causalGraph, "Selection")

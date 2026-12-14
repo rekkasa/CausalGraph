@@ -5,7 +5,7 @@
 \alias{CausalGraph-package}
 \title{CausalGraph: Causal DAGs Anchored to OMOP Standard Concepts}
 \description{
-Bridges causal directed acyclic graphs (DAGs) with OMOP Common Data Model (CDM) concept identifiers and executable phenotype definitions. The central abstraction is a CausalGraph R6 class that holds a dagitty graph, a construct dictionary anchored to OMOP Standard Concept IDs, a phenotype binding registry, and study metadata in a single mutable object. The pipe-friendly API lets analysts incrementally build a study DAG, bind executable phenotypes to nodes, compute minimal adjustment sets, and generate the required or a configurable selection of phenotype cohorts in a target OMOP CDM. Graphs can be serialized as a single JSON-LD lockfile or as a validated CausalJSON 0.2 bundle with companion phenotype and package-state documents.
+Bridges causal directed acyclic graphs (DAGs) with OMOP Common Data Model (CDM) concept identifiers and executable phenotype definitions. The central abstraction is a CausalGraph R6 class that holds a graph, a construct dictionary anchored to OMOP Standard Concept IDs, a phenotype binding registry, and study metadata in a single mutable object. The pipe-friendly API lets analysts incrementally build a study DAG, bind executable phenotypes to nodes, calculate adjustment strategies, and generate the required or a configurable selection of phenotype cohorts in a target OMOP CDM. Graphs can be serialized as a single JSON-LD lockfile or as a validated CausalJSON 0.2 bundle with companion phenotype and package-state documents.
 }
 \author{
 \strong{Maintainer}: First Last \email{p12kast@gmail.com}

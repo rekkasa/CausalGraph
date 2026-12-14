@@ -64,7 +64,7 @@ makeExecutionGraph <- function() {
     definition = diclofenacJson
   )
   causalGraph <- setAdjustmentSet(
-    causalGraph, "Exposure", "Outcome", index = 1L
+    causalGraph, "Exposure", "Outcome", type = "optimal"
   )
   causalGraph
 }
