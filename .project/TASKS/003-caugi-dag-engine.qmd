@@ -1,0 +1,446 @@
+# Code implementation plan: caugi DAG engine
+
+## Overview
+
+Replace Dagitty as the runtime causal-graph and adjustment engine with the DAG
+facilities of `caugi`. Keep the package's construct, edge, role, phenotype,
+metadata, node-ID, and recorded-adjustment tables authoritative; build a native
+`caugi` DAG from those tables when needed. Replace exhaustive minimal-set
+enumeration with explicitly named `optimal`, `parents`, and `backdoor`
+strategies, while preserving the OMOP workflows and existing graph file formats.
+
+This is a DAG-only experiment. Do not add support for mixed, partially directed,
+or other graph types. The implementation target is the new branch
+`experiment/caugi-engine`, created from `main` after checking the working tree
+and branch state. Creating this plan does not itself create or switch branches.
+
+## Assumptions and decisions
+
+- The conversation, not an existing `OBJECTIVES.md`, specifies the objectives.
+  Preserve existing behavior unless a change is specified below.
+- Use the CRAN `caugi` 1.4.0 API as the initial baseline; declare
+  `caugi (>= 1.4.0)` and `R (>= 4.2)`. Do not depend on unreleased `main`.
+- Add `dagitty` to `Suggests` for the optional legacy import and inspection
+  interfaces and for comparison tests; ordinary construction, inference,
+  validation, plotting, serialization, and phenotype execution must work
+  without it. Never fall back to Dagitty for inference.
+- Retire `getMinimalAdjustmentSet()`. The new function returns one result per
+  requested strategy, not all minimal adjustment sets. Different strategies
+  can return the same nodes; never deduplicate their results.
+- Strategy selection is explicit. Positive numeric indices are no longer a
+  supported way to choose a newly calculated result. The existing
+  `index = 0L` empty-set override remains available for compatibility.
+- Existing JSON-LD lockfiles and version-1 bundles retain the existing
+  `{index, nodes}` representation. For newly selected strategies, store fixed
+  indices `optimal = 1L`, `parents = 2L`, and `backdoor = 3L`, independent of
+  requested display order. An imported index is historical and cannot reliably
+  identify a strategy. Do not add a strategy field to either format.
+- A recorded set is not automatically recomputed after graph or role mutation.
+  Execution continues to select phenotypes using the recorded **nodes**, not
+  the index. The existing identifiability gate checks that *some* allowable
+  backdoor set exists; it does not validate the recorded set.
+- The new native DAG uses exact package node names. This intentionally fixes
+  the current Dagitty rebuild's collisions between `A/B`, `A--B`, and `A-B`.
+  The optional Dagitty interface keeps its documented legacy sanitization.
+- Preserve `checkSelectionBias()` as the existing bounded, text-matching path
+  diagnostic. Do not present it as a definitive selection-bias test.
+- Use `stop(..., call. = FALSE)` and `warning(..., call. = FALSE)` for new
+  conditions, consistent with the package. Keep established exported camelCase
+  API names and argument names; use snake_case for new internal helpers and
+  variables. Use namespace-qualified non-base calls, named arguments, and
+  native pipes where appropriate.
+
+## Language and stack
+
+- **Language:** R, minimum version 4.2.
+- **Runtime:** `R6`, `caugi`, and existing package dependencies. `caugi`
+  contains compiled Rust; source installation needs its documented Rust/Cargo
+  and `xz` requirements.
+- **Optional compatibility and test oracle:** `dagitty` 0.3-4.
+- **Testing and documentation:** `testthat`, `pkgload`, `renv`, roxygen2,
+  Quarto, and the existing SQLite integration fixture.
+
+## File layout
+
+```text
+DESCRIPTION                                      modify
+NAMESPACE                                        regenerate
+renv.lock                                        regenerate
+R/CausalGraph-package.R                          modify
+R/CausalGraph.R                                  modify
+R/Utils.R                                        modify
+R/FromCaugi.R                                    new
+R/FromDagitty.R                                  modify
+R/DagAdjustment.R                                new
+R/GetMinimalAdjustmentSet.R                      remove
+R/GetAdjustmentSets.R                            new
+R/SetAdjustmentSet.R                             modify
+R/CheckSelectionBias.R                           modify
+R/ValidateCausalGraph.R                           modify
+R/ExecuteDagPhenotypes.R                         modify
+R/ImportCausalGraph.R                            modify
+R/AddCausal.R                                    modify documentation
+R/SetRoles.R                                     modify documentation
+tests/testthat/test-caugi-engine.R               new
+tests/testthat/test-fromCaugi.R                  new
+tests/testthat/test-adjustment-strategies.R      new
+tests/testthat/test-adjustment-compatibility.R   new
+tests/testthat/test-getMinimalAdjustmentSet.R    replace
+tests/testthat/test-setAdjustmentSet.R           modify
+tests/testthat/test-checkSelectionBias.R         modify
+tests/testthat/test-setRoles.R                   modify
+tests/testthat/test-fromDagitty.R                modify
+tests/testthat/test-CausalGraph.R                modify
+tests/testthat/test-validateDag.R                 modify
+tests/testthat/test-executeDagPhenotypes.R        modify
+tests/testthat/test-exportImportRoundtrip.R      modify
+tests/testthat/test-graphBundle.R                modify
+tests/testthat/test-phenotype-selection.R        modify if needed
+README.md                                        modify
+vignettes/getting-started.Rmd                    modify
+.project/overview.qmd                            modify
+man/*.Rd                                         regenerate affected pages
+.github/workflows/R-CMD-check.yaml               modify if toolchain needed
+.github/workflows/test-coverage.yaml             modify if toolchain needed
+```
+
+Do not delete or change an untracked `test.R`; it is not part of this plan.
+Do not alter bundle schemas, pinned CausalJSON, clinical phenotype definitions,
+or cohort SQL generation.
+
+## Public adjustment contract
+
+### `getAdjustmentSets(causalGraph, type = "all")`
+
+- `causalGraph`: a `CausalGraph`.
+- `type`: one non-missing character scalar, exactly `"all"`, `"optimal"`,
+  `"parents"`, or `"backdoor"`. Reject other values with a message naming
+  `type` and its permitted values.
+- Return a named `list` with class `c("omop_adjustment_sets", "list")`. Keep
+  the existing exposure-outer, outcome-inner iteration order and
+  `"<exposure>__<outcome>"` keys. With no exposure or no outcome, return an
+  empty object of the same class.
+- Each pair contains a named list of strategy results in `optimal`, `parents`,
+  `backdoor` order for `"all"`, or the requested single named entry.
+- Each strategy result is a two-element list, **including both names even when
+  a value is `NULL`**:
+  - `nodes`: unnamed character vector on success; `character(0)` represents a
+    valid empty set. `NULL` means unavailable.
+  - `reason`: `NULL` on success; a nonempty character scalar explaining the
+    role or identification constraint when unavailable.
+- Preserve separate entries for identical node vectors. Sort each successful
+  vector deterministically by UTF-8 byte order, not locale-dependent collation.
+- Print each pair and named strategy; print `{}` for a valid empty set and
+  `UNAVAILABLE: <reason>` for an unavailable result. The print method returns
+  its input invisibly and prints the existing no-pairs message for an empty
+  object.
+
+### `setAdjustmentSet(causalGraph, exposure, outcome, index = NULL, type = NULL)`
+
+- Keep the first four argument positions so an old fourth positional numeric
+  argument is diagnosed rather than interpreted as a strategy.
+- `exposure` and `outcome`: existing exposure and outcome node names.
+- Supply exactly one of `type` or `index`. `type` is one of the three exact
+  strategy names, not `"all"`. Recompute that pair using the same internal
+  solver as the getter; record its nodes and the fixed index above.
+- Accept only a single non-missing numeric integer value `0` for `index`.
+  Record `character(0)` without checking validity, preserving the existing
+  explicit override. Reject positive indices with migration guidance naming
+  `type`; reject all other values with an argument-specific error. Error if
+  neither or both are provided.
+- If the requested strategy is unavailable, stop with the pair, strategy, and
+  reason. Do not mutate an existing choice on any failure. Return the graph
+  invisibly on success.
+
+## Module specifications
+
+### `R/CausalGraph.R` and `R/Utils.R` — modify
+
+**Responsibility:** construct an engine object from the package-owned state.
+
+#### `.build_caugi_dag(nodes_data, edges_data)` — internal
+
+- Inputs: construct `data.frame` with character `name`; edge `data.frame` with
+  character `cause` and `effect`. Evidence and roles are not engine fields.
+- Return: `caugi` S7 object with `class = "DAG"`, including all names in stored
+  order and all directed edges. For zero edges use equal-length empty character
+  vectors for the edge arguments; for zero nodes also pass `character(0)`.
+- Validate unique nonempty node names, existing edge endpoints, no duplicated
+  edges or loops, and acyclicity. Propagate a descriptive error on invalid
+  state. Construct through the documented character-vector API, never by
+  parsing a generated DSL.
+
+Remove `private$dagittyGraph_` and its initialization and rebuild calls.
+`$caugiGraph()` builds and returns a fresh object on every call; never retain
+the Rust external pointer in R6 state. Thus deep clones and serialization remain
+independent of an engine pointer. Role changes only change the roles table.
+Keep existing cycle detection, evidence, node ID, and mutation semantics.
+
+Retain `$dagittyGraph()` as an optional compatibility accessor: check
+`requireNamespace("dagitty", quietly = TRUE)` first, otherwise stop with
+installation guidance. Generate the same Dagitty graph from the current tables
+using the old builder and role mapping. It is an inspection view, never an
+inference engine. Update class and method roxygen accordingly.
+
+### `R/FromCaugi.R` — new
+
+#### `fromCaugi(caugiGraph, name, version = "0.1.0", description = NA_character_, author = NA_character_, orcid = NA_character_)`
+
+- `caugiGraph`: a simple `caugi` graph whose actual edges are all directed and
+  whose directed structure is acyclic. Use `caugi::is_dag(..., force_check =
+  TRUE)` rather than trusting its declared class. Reject unsupported graphs
+  before creating a `CausalGraph`.
+- Other inputs and validation follow `fromDagitty()` and the R6 constructor.
+- Read `caugi::nodes()` and `caugi::edges()` using their documented `name` and
+  `from`, `edge`, `to` columns. Preserve all isolated nodes and their returned
+  order. Add each directed edge in returned order.
+- Return a new graph with `NA_integer_` concept IDs, `NA_character_` domains
+  and evidence, no roles, bindings, or adjustment choices. Document that caugi
+  does not carry the package's role or OMOP data.
+
+### `R/FromDagitty.R` — modify
+
+Check for optional `dagitty` at invocation with actionable installation
+guidance. Keep the existing function name, named arguments, DAG DSL sanitizers,
+metadata, all recognized role imports, and missing OMOP fields. Before adding
+anything, require graph type `dag`, only directed edges, and
+`dagitty::isAcyclic()`. Reject mixed edges, non-DAG types, and cycles instead of
+silently discarding edges or accepting a cyclic graph. Preserve the legacy
+sanitization of quoted `--` and `/` in raw DSL strings. Use the existing
+directed-edge and role extractors; do not make caugi's Dagitty conversion
+responsible for preserving roles.
+
+### `R/DagAdjustment.R` — new
+
+**Responsibility:** produce one role-aware candidate per named strategy for one
+exposure–outcome pair. This module is the only adjustment implementation used
+by the getter, setter, and executor.
+
+#### `.get_pair_adjustment_sets(dag, roles, exposure, outcome, types)` — internal
+
+- Inputs: a valid `caugi` DAG; role `data.frame(node, role)`; existing distinct
+  `exposure` and `outcome` character scalars; nonempty character vector
+  `types` drawn from the three strategies.
+- Return: named strategy-result list in `types` order, with the exact result
+  shape defined above. A shared pair-level impossibility yields one
+  unavailable result per requested strategy. Unexpected caugi errors propagate
+  as errors with pair and operation context, not as “unidentifiable.”
+- The helper does not mutate the graph or stored package state.
+
+#### `.prepare_adjustment_problem(dag, roles, exposure, outcome)` — internal
+
+Return a list containing the original DAG, a proper-backdoor DAG, a temporary
+selection-augmented DAG, `mandatory`, `allowed`, `forbidden`, `selection_leaves`,
+and either `reason = NULL` or an explanatory character scalar.
+
+1. Use `caugi::descendants()` and `caugi::ancestors()` with explicit `open`
+   settings rather than relying on caugi's global options. Include the queried
+   node explicitly when forming closed sets. On the **original** DAG, intersect
+   the exposure's descendants with the outcome's ancestors, excluding the
+   exposure itself, to obtain non-exposure nodes on directed causal paths. The
+   forbidden set is the union of their closed descendant sets.
+2. Remove from a copy of the DAG each directed edge from the exposure to a
+   node in that path intersection. The result is the proper-backdoor DAG. A
+   disconnected pair has an empty intersection and no edges removed.
+3. Extract all adjusted, unobserved, and selected nodes from the role table.
+   The mandatory covariates are the adjusted nodes. If a mandatory node is
+   forbidden, report no allowable set. Build the allowed universe from all
+   original nodes excluding exposure, outcome, forbidden and unobserved nodes,
+   then include mandatory nodes even if also marked unobserved. Keep all nodes
+   in the DAG for separation checks; exclusion means “cannot adjust for,” not
+   deletion from the graph.
+4. On the proper-backdoor DAG, test marginal d-separation of the outcome and
+   each selected node. An outcome that is itself selected fails this test.
+   If any selected node is d-connected to the outcome, report the selection
+   constraint as unavailable.
+5. Otherwise add one distinct temporary leaf per selected node, with an edge
+   from the selected node to that leaf. Generate names that cannot collide
+   with any graph label. Require the leaves during separator queries; include
+   them in the allowed separator set, but strip them from public results.
+   This reproduces the legacy selection ancestry while not automatically
+   including the selected nodes in a reported set. Preserve selected nodes in
+   the optional universe unless separately disallowed.
+
+Role setters currently permit unusual overlaps, including selected endpoints
+and adjusted/unobserved nodes. Test these explicitly against the Dagitty
+baseline. If caugi cannot represent one of these cases faithfully, stop with an
+explicit unsupported-constraint error rather than silently relaxing a role.
+
+#### `.check_adjustment_candidate(problem, nodes)` — internal
+
+Accept an unnamed character vector, including `character(0)`. Reject unknown
+or duplicate names, absent mandatory covariates, and covariates outside the
+allowed universe. Then check `caugi::d_separated()` on the augmented
+proper-backdoor DAG, conditioning on the candidate plus all temporary leaves.
+Return `NULL` on success or a nonempty reason string. Never delete an
+unobserved or forbidden member from a candidate to make it appear valid.
+
+#### Strategy pseudocode
+
+For `optimal` and `parents`, call `caugi::adjustment_set()` on the original DAG
+using the exact requested type and pair. Validate the returned vector with
+`.check_adjustment_candidate()`. Return the candidate on success, otherwise an
+unavailable result explaining the failed constraint. Do not add mandatory
+nodes to a native result or call it constrained-optimal.
+
+For `backdoor`, call the native `caugi::adjustment_set(type = "backdoor")`
+only when no adjusted, unobserved, or selected roles exist. Validate it. If
+there are role constraints or the native candidate fails validation, call
+`caugi::minimal_separator()` on the augmented proper-backdoor DAG with
+`I = mandatory + selection_leaves` and `R = allowed + selection_leaves`.
+Interpret `NULL` as no allowed separator and `character(0)` as a successful
+empty separator; strip exactly the temporary leaves and validate the remainder.
+The result is inclusion-minimal relative to mandatory adjusted nodes and is
+not necessarily the same minimal set Dagitty listed first.
+
+The temporary-leaf and selection rules are compatibility behavior, not a claim
+that every selected-data estimand is identifiable. Differential tests are a
+release gate: investigate any discrepancy instead of suppressing failures.
+
+### `R/GetAdjustmentSets.R` and `R/SetAdjustmentSet.R` — new / modify
+
+Implement the public contracts above. The getter builds the DAG once, extracts
+roles once, and calls the pair helper for each pair. The setter builds the DAG
+only for a named strategy; do not call the engine for `index = 0L`. Delete the
+old getter's source and generated help after all callers and examples migrate.
+
+### `R/ExecuteDagPhenotypes.R` — modify
+
+Replace the `dagitty::adjustmentSets()` block with one native DAG build and
+one `backdoor` calculation per exposure–outcome pair. `nodes = character(0)`
+is available; `nodes = NULL` is unavailable. Preserve existing
+`allowIncomplete = FALSE` error and `TRUE` warning behavior and pair context.
+Propagate unexpected engine errors distinctly from a no-set finding. Continue
+the existing phenotype selection, compilation, fresh-table checks, and
+database execution unchanged. Do not validate or replace stored choice nodes.
+
+### `R/CheckSelectionBias.R` — modify
+
+Implement a package-internal bounded depth-first simple-path traversal over the
+stored directed edge table. For each pair, start at the exposure; visit
+children first and parents second in Dagitty's canonical node-name traversal
+order. Use a visited-node set local to each path. Format each path with
+` -> ` or ` <- `, quote names according to Dagitty's bareword rule
+`^[0-9a-zA-Z_.]+$`, and escape quotes inside quoted names. Stop after the first
+100 paths **per pair before** applying the selected-name substring filter.
+Retain outer selected-node, exposure, outcome order, including duplicate rows
+when distinct selected names match one path. Return the existing four
+character columns and preserve empty-result behavior. Remove the unused
+`adjustmentSets(..., adjust.for = ...)` call.
+
+Use baseline Dagitty `paths()` fixtures to verify ordering, escaping and the
+100-path cap. If exact canonical order cannot be reproduced, resolve that
+discrepancy before treating path parity as complete; do not silently claim
+exact compatibility.
+
+### `R/ValidateCausalGraph.R` — modify
+
+Replace the Dagitty ancestor/parent calls with distinct parent counts from
+`causalGraph$edges()`. Retain the current gate requiring an exposure and an
+outcome, the at-least-two-parents heuristic, check names, messages, and
+overall result. This is not a full collider-bias assessment.
+
+### `R/ImportCausalGraph.R` — modify
+
+After constructing nodes, validate each legacy edge's endpoints, duplicates,
+and cycles using the same checks as `addCausal()` before inserting it. Preserve
+valid metadata, evidence, roles, binding alternatives, recorded indices and
+recorded node vectors exactly as before. Reject malformed or cyclic inputs
+explicitly. `R/ImportGraphBundle.R` and schema files need no intended change:
+their current validation already enforces DAG structure and restores choices.
+
+### Dependencies, documentation and CI — modify
+
+- Update `DESCRIPTION`, package-level roxygen imports and regenerated
+  `NAMESPACE`; use explicit `caugi::` calls. Regenerate `renv.lock` with caugi
+  and its dependencies without removing Dagitty while it remains suggested.
+- Update `R/AddCausal.R`, `R/SetRoles.R`, README, vignette and overview to
+  describe the native DAG, named strategies, role constraints, unavailable
+  results, the unchecked empty override, and optional Dagitty entry points.
+  Clarify that strategy results need not all be minimal or exhaustive.
+- Update CI toolchain setup only as required for a clean Linux installation
+  from source. Run roxygen rather than manually editing generated files.
+
+## Data flow
+
+```text
+CausalGraph tables ──> .build_caugi_dag() ──> caugi DAG
+        roles ──────────────────────────────────────┐
+                                                    v
+                           .get_pair_adjustment_sets()
+                           /          |             \\
+                named getter     named setter    execution gate
+                                      |
+                           recorded {index, nodes}
+                                      |
+                JSON-LD / graph bundle / phenotype selection
+```
+
+## Verification matrix
+
+1. **Native graph:** empty, isolated, directed, multiple roles, self-loops,
+   cycles, unknown endpoints, duplicate edges, and exact punctuation/Unicode
+   names. Verify fresh accessor objects, clone independence, and actual DAG
+   validation, not just class labels.
+2. **Strategy results:** no roles; each type alone and `"all"`; equal strategy
+   vectors kept separately; valid empty vector versus unavailable `NULL`;
+   parents excluded because unobserved; a latent `U -> X`, `U -> A -> Y`
+   where constrained backdoor finds `A`; an unobserved common cause with no
+   observed separator; mandatory isolated, mediator, collider and overlapping
+   latent/adjusted nodes; selected collider, selected descendant and selected
+   endpoints; multiple exposure–outcome pairs.
+3. **Selection and storage:** each named type maps to its fixed index; rejected
+   positive indices; invalid type and both/neither selection; no mutation on
+   error; unchecked `index = 0L`; identical strategy nodes; graph mutation
+   after a recorded choice. Verify JSON-LD and version-1 bundle round-trips of
+   old `{index, nodes}` records and newly recorded choices.
+4. **Dagitty oracle:** when installed, compare graph-role fixtures and generated
+   small DAGs against Dagitty 0.3-4. For constrained backdoor results, assert
+   membership in Dagitty's complete minimal result family, not equality to
+   its first result. Compare existence and empty-set behavior separately.
+   Include role overlaps and independently verify each returned set. Compare
+   selection-path strings, row order and truncation. Never use the oracle in
+   production inference.
+5. **OMOP execution:** retain existing binding, strict/partial selection,
+   diagnostics and fresh-table tests. Exercise available and unavailable
+   backdoor gates with `allowIncomplete` both ways and ensure cohort
+   requirements come from recorded nodes. Run SQLite integration where
+   optional dependencies are installed; report skips accurately.
+6. **Optional dependency:** run an installed-package smoke test in a fresh R
+   session with a library tree that does not contain Dagitty. Check native
+   construction, all strategies, validation, plotting and both saved-graph
+   imports. Check that the two legacy entry points give installation guidance.
+
+## Execution checklist
+
+1. [ ] Inspect working-tree and branch state; create `experiment/caugi-engine`
+   from `main` without discarding existing user work.
+2. [ ] Install and verify released caugi 1.4.0 and its documented APIs and
+   Rust toolchain; update `DESCRIPTION` and `renv.lock`.
+3. [ ] Add `.build_caugi_dag()` and `$caugiGraph()`; remove the cached Dagitty
+   graph and add native graph and cloning tests.
+4. [ ] Add `fromCaugi()` and its validation and round-trip tests.
+5. [ ] Make `fromDagitty()` and `$dagittyGraph()` optional compatibility
+   interfaces; add DAG-only rejection and missing-dependency tests.
+6. [ ] Implement proper-backdoor and forbidden-node preparation and test its
+   graph transformations with connected and disconnected pairs.
+7. [ ] Implement adjusted, unobserved, and selected role constraints and
+   candidate validation; compare hand-checked fixtures with Dagitty.
+8. [ ] Implement the three strategy calculations and constrained backdoor
+   fallback; add the complete result and role verification matrix.
+9. [ ] Implement `getAdjustmentSets()` and its print method; remove the old
+   getter and migrate getter tests.
+10. [ ] Change `setAdjustmentSet()` to named strategies and the explicit empty
+    override; test atomic failure and stored index/node records.
+11. [ ] Switch the execution gate to the shared backdoor calculation; test
+    strict and incomplete execution without changing phenotype selection.
+12. [ ] Replace the Dagitty parent-count and path calls; test collider checks,
+    exact path formatting, ordering, substring matching and the path limit.
+13. [ ] Validate legacy lockfile edges and test old and new lockfile and bundle
+    choices, including special-character labels.
+14. [ ] Migrate tracked examples, overview, README, vignette, role and class
+    documentation; regenerate `NAMESPACE`, help, and the renv lockfile.
+15. [ ] Run differential generated-DAG tests, the complete `testthat` suite,
+    available SQLite integration tests, the without-Dagitty smoke test,
+    `R CMD check`, and the Quarto overview render. Report failures and skips;
+    do not claim parity from the current Dagitty-only preliminary probe.
