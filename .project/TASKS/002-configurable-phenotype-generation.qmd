@@ -1,0 +1,308 @@
+# Code implementation plan: configurable phenotype generation
+
+## Overview
+
+Extend `executeCausalGraphPhenotypes()` so analysts can choose:
+
+1. **Which graph nodes to consider:** required nodes or all nodes with bindings.
+2. **Which bindings to generate:** active bindings, all bindings, or all bindings for selected nodes.
+3. **Whether incomplete generation is permitted:** strict by default, with an explicit partial-generation option.
+
+CausalGraph will generate executable cohort definitions and return a node–alias–cohort ID mapping. It will not assign treatment or comparator roles or construct index-relative covariates.
+
+### Important implementation finding
+
+The current executor passes JSON to `CohortGenerator` without generating SQL. The current published `CohortGenerator` API expects a cohort definition set containing SQL; its empty definition set also includes both `sql` and `json` columns. Therefore, implementation must verify the supported dependency versions and add an explicit JSON-to-SQL compilation step rather than assume the existing generation path works. The local environment does not currently have `CohortGenerator` installed, so this finding must be verified with integration tests during implementation.
+
+## Assumptions and decisions
+
+The following decisions complete details that were not explicitly settled in the conversation:
+
+- Keep the existing function name, existing arguments, and their order. Append new arguments.
+- Preserve the existing default selection: required nodes and their active bindings.
+- Preserve strict handling by default. Partial phenotype generation requires a new, explicit option; it is **not** implied by the existing `allowIncomplete`.
+- Keep the result as a data frame for compatibility. Add an `alias` column and attach structured diagnostics as an attribute.
+- A selected, unresolved PhenotypeLibrary reference remains an error, even in partial mode. The analyst must resolve it or change the selection. Partial mode addresses missing or non-cohort bindings, not failed or untrusted executable definitions.
+- Use a **fresh destination table and companion table names** for each execution. Refuse to proceed if any destination table already exists. This conservative policy avoids silently overwriting cohorts or colliding with IDs from previous runs; appending to shared cohort tables is outside this change.
+- Do not infer a phenotype from a node label or OMOP concept ID.
+- Do not change graph serialization, binding storage, active bindings, or the causal graph.
+
+## 1. Public API
+
+Extend the existing function with the following arguments:
+
+```r
+executeCausalGraphPhenotypes(
+  causalGraph,
+  connectionDetails,
+  cdmSchema,
+  resultsSchema,
+  cohortTable,
+  allowIncomplete = FALSE,
+  nodeScope = "required",
+  generateAllBindings = FALSE,
+  nodesWithAllBindings = character(0),
+  allowPartialPhenotypes = FALSE
+)
+```
+
+### Arguments
+
+| Argument | Type | Meaning |
+|---|---|---|
+| `nodeScope` | Single character value: `"required"` or `"allBound"` | `"required"` selects exposure nodes, outcome nodes, and members of recorded adjustment sets. `"allBound"` additionally selects other nodes that have bindings. |
+| `generateAllBindings` | Single non-missing logical | If `TRUE`, select all alternatives on every selected node. |
+| `nodesWithAllBindings` | Character vector of node names | Select all alternatives for these nodes. Other selected nodes use their active binding. |
+| `allowPartialPhenotypes` | Single non-missing logical | If `TRUE`, permit missing or demographics-only **required** nodes and report them. If `FALSE`, stop before database writes. |
+| `allowIncomplete` | Existing logical | Retains its existing purpose: relax missing adjustment-set and identifiability checks. It does not enable partial phenotype generation. |
+
+### Argument validation
+
+- Reject invalid scope values, `NA`, non-scalar logicals, and malformed node-name vectors.
+- Reject duplicate or empty names in `nodesWithAllBindings`.
+- Reject unknown node names.
+- Reject node names outside the selected node scope.
+- Reject unbound names in `nodesWithAllBindings`, because there are no alternatives to select.
+- Reject a non-empty `nodesWithAllBindings` when `generateAllBindings = TRUE`; the arguments would be redundant.
+- In `"allBound"` scope, still assess **all required nodes** for missing bindings. Selecting all bound nodes must not hide an unbound required adjustment node.
+
+### Examples of selection
+
+| `nodeScope` | Binding settings | Result |
+|---|---|---|
+| `"required"` | Defaults | Active binding of each required node |
+| `"required"` | `generateAllBindings = TRUE` | All alternatives for every required node |
+| `"required"` | `nodesWithAllBindings = "Treatment choice"` | All treatment alternatives; active bindings for other required nodes |
+| `"allBound"` | Defaults | Active binding of every bound node |
+| `"allBound"` | `generateAllBindings = TRUE` | All alternatives on every bound node |
+
+“Required” remains the union of **all** exposure nodes, outcome nodes, and nodes in **all recorded adjustment sets**, including when there are multiple exposure–outcome pairs.
+
+## 2. Binding and validation behavior
+
+### Selection rules
+
+For each selected node:
+
+1. If all bindings are requested for that node, select every registered alias.
+2. Otherwise, select its active alias.
+3. Preserve the graph’s stored node and alias order so IDs are deterministic for the same graph and options.
+4. Never change which binding is active on the graph.
+
+### Binding outcomes
+
+| Selected binding | Behavior |
+|---|---|
+| ATLAS JSON | Compile and generate cohort |
+| Capr binding with embedded JSON | Compile and generate cohort |
+| Resolved PhenotypeLibrary binding | Compile and generate cohort |
+| Unresolved PhenotypeLibrary binding | Stop before database writes; identify node and alias |
+| Demographics binding | Do not generate a cohort; record it in diagnostics |
+| No binding on required node | Strict mode: error. Partial mode: report and continue |
+| No binding on non-required node | Not selected in `"allBound"` scope; no error |
+
+A required node counts as having an executable selected phenotype if **at least one selected binding** for it is an executable cohort definition. Thus, if all alternatives are selected and a node has both a demographics binding and an executable cohort binding, generate the cohort and report the skipped demographics binding.
+
+If only its active demographics binding is selected, the required node has no executable selected phenotype. Strict mode errors; partial mode reports it.
+
+### Existing graph validation
+
+Keep `validateCausalGraph()` as the existing graph-level check, including its current active-binding interpretation. Do not silently change its public contract.
+
+In the executor:
+
+- Continue to enforce exposure and outcome role checks.
+- Continue to apply `allowIncomplete` to recorded adjustment sets and identifiability as today.
+- Replace reliance on the existing `bindings_present` result with execution-selection-aware checks. The existing check cannot determine whether a non-active alternative is selected by the new options.
+- Preserve existing treatment of the collider validation check: document that callers should review the full validation result separately.
+
+### Partial generation
+
+When `allowPartialPhenotypes = TRUE`:
+
+- Emit a warning listing every required node without an executable selected cohort and the reason.
+- Generate the other selected executable cohorts.
+- Return a structured diagnostic report even if the warning is missed.
+- If no executable cohorts remain, return a zero-row result and diagnostics **without connecting to the database or creating tables**.
+- Do not treat compilation errors, invalid JSON, database errors, unresolved PhenotypeLibrary references, or cohort-generation failures as permissible partial success.
+
+Partial generation does not establish that the adjustment set is available for analysis. The analyst must obtain and map missing covariates independently.
+
+## 3. Result contract
+
+Continue returning a `data.frame`, with one row per successfully generated **node–alias pair**:
+
+| Column | Type | Meaning |
+|---|---|---|
+| `node` | character | Graph node name |
+| `cohortId` | integer | Generated cohort definition ID |
+| `binding_type` | character | Binding type |
+| `row_count` | integer | Number of cohort rows, not distinct persons |
+| `alias` | character | Selected binding alias |
+
+Append `alias` after the existing four columns to minimize disruption to callers relying on column order.
+
+Attach a `phenotypeDiagnostics` attribute containing a list:
+
+- `requiredNodes`: character vector.
+- `selectedNodes`: character vector.
+- `missingRequired`: data frame with `node` and `reason`, where `reason` is `unbound` or `no_executable_selected_binding`.
+- `skippedBindings`: data frame with `node`, `alias`, `binding_type`, and `reason`; demographics bindings use reason `demographics_not_a_cohort`.
+- `partial`: logical indicating whether any required node lacked an executable selected cohort.
+
+Document that data-frame transformations may drop attributes; callers who need an audit trail should save the diagnostics separately.
+
+A result row indicates that cohort generation completed, **not** that the phenotype is clinically valid or suitable for a particular treatment comparison or baseline window.
+
+## 4. Cohort generation and database safety
+
+### JSON-to-SQL compilation
+
+For each selected executable binding, before creating database tables:
+
+1. Check that the embedded JSON is present and non-empty.
+2. Convert the cohort JSON to a Circe expression using `CirceR::cohortExpressionFromJson()`.
+3. Compile it using `CirceR::buildCohortQuery()` and generation options configured for CohortGenerator’s SQL parameters.
+4. Build a `CohortGenerator` definition set containing `cohortId`, `cohortName`, `sql`, and `json`.
+5. On compilation failure, stop with the affected node and alias and retain the underlying error message.
+
+Add `CirceR` to `DESCRIPTION` under `Suggests` and check for it at execution time, alongside `CohortGenerator` and `DatabaseConnector`.
+
+Use a synthetic, unique cohort name based on the assigned ID rather than concatenating node and alias names; this avoids collisions when labels contain separators. The public result provides the actual node–alias mapping.
+
+Verify the SQL placeholders and generation options against the supported `CohortGenerator` and `CirceR` versions with a real integration test. Do not substitute invalid minimal JSON used in unit fixtures for a real executable definition.
+
+### IDs and destination tables
+
+- Assign positive integer IDs sequentially from 1 to selected executable node–alias pairs, in deterministic selection order.
+- Use the actual IDs when generating and counting cohorts; never infer counts from node position after filtering.
+- Before any table creation, obtain all table names from `CohortGenerator::getCohortTableNames()` and inspect the target schema.
+- If the main cohort table **or any associated companion table** already exists, stop with a clear message instructing the analyst to choose a fresh `cohortTable` name.
+- Do not drop, truncate, recreate, append to, or overwrite existing tables.
+- Document that this is a deliberate safety restriction and a change from the previous executor’s implicit table-creation behavior.
+- Document that concurrent writers to the same destination are unsupported; the analyst must reserve a unique destination.
+- If cohort generation fails after tables are created, report the error and state that tables may contain partial results. Do not automatically delete them.
+
+Use `stopOnError = TRUE` and verify returned generation statuses where supported. Only return success mappings for a fully successful generation call.
+
+## 5. Internal module design
+
+### `R/ExecuteDagPhenotypes.R` — modify
+
+Keep the exported executor and move complex selection and validation into internal helpers.
+
+#### `.select_phenotype_bindings(...)`
+
+**Inputs:** graph, node scope, global all-bindings flag, selected node names.
+
+**Returns:** list containing:
+
+- Required and selected node vectors.
+- A selection data frame with `node`, `alias`, `binding_type`, and an internal reference to the stored binding.
+- Missing and skipped-binding diagnostics.
+
+**Algorithm:**
+
+1. Read roles, adjustment sets, constructs, and bindings.
+2. Compute required nodes.
+3. Compute selected nodes according to scope.
+4. Validate node-specific requests.
+5. Expand each selected node into active or all aliases.
+6. Classify selected bindings without mutating graph state.
+7. Determine which required nodes have at least one selected executable binding.
+
+#### `.validate_phenotype_selection(...)`
+
+**Inputs:** selection, `allowPartialPhenotypes`.
+
+**Returns:** selection with diagnostics, or stops.
+
+- Aggregate missing required nodes into one error or warning.
+- Aggregate unresolved selected references into a hard error containing node and alias.
+- Report skipped demographics bindings in diagnostics.
+
+#### `.compile_phenotype_cohorts(...)`
+
+**Inputs:** selected executable bindings and assigned IDs.
+
+**Returns:** CohortGenerator-compatible definition set and mapping.
+
+- Compile JSON via CirceR.
+- Wrap errors with node and alias.
+- Ensure all expected columns and unique IDs exist before database work.
+
+#### `.assert_fresh_cohort_tables(...)`
+
+**Inputs:** database connection, results schema, CohortGenerator table names.
+
+**Returns:** invisibly on success; errors if a destination exists.
+
+- Use `DatabaseConnector` table discovery, including case-insensitive comparison.
+- Fail closed if table existence cannot be determined.
+
+### Other files
+
+| File | Change |
+|---|---|
+| `DESCRIPTION` | Add `CirceR` to `Suggests`; update description to mention configurable phenotype generation. |
+| `R/SetActiveBinding.R` | Clarify that the active binding is the default for execution, but alternatives may also be selected. |
+| `man/executeCausalGraphPhenotypes.Rd` | Regenerate from roxygen documentation. |
+| `man/setActiveBinding.Rd` | Regenerate after documentation update. |
+| `README.md` | Explain selection options, alias mapping, partial generation, and fresh-table restriction. |
+| `vignettes/getting-started.Rmd` | Add a short example selecting multiple exposure aliases. |
+| `.project/overview.qmd` | Update function inventory, execution behavior, limitations, and examples; render and verify the overview. |
+| `tests/testthat/test-executeDagPhenotypes.R` | Update database integration coverage. |
+| `tests/testthat/test-phenotype-selection.R` | Add new database-independent selection and validation tests. |
+
+No changes are planned to the bundle format, `CausalGraph` R6 state, or `bindPhenotype()`.
+
+## 6. Tests
+
+### Database-independent tests
+
+Use small graph fixtures and test internal selection separately from database dependencies:
+
+1. Default selects only active bindings on required nodes.
+2. Global all-bindings selection includes every alias on required nodes.
+3. Node-specific all-bindings selection expands only the named nodes.
+4. `"allBound"` includes bound non-required nodes.
+5. `"allBound"` still identifies an unbound required node.
+6. Multiple exposures, outcomes, and adjustment sets produce the correct union without duplicates.
+7. Unknown, duplicate, empty, unbound, and out-of-scope requested node names error.
+8. Conflicting global and node-specific options error.
+9. Unselected unresolved references do not block execution; selected unresolved references do.
+10. Required unbound and demographics-only nodes error by default and appear in partial diagnostics.
+11. Mixed demographics and executable alternatives are handled correctly.
+12. The graph and active aliases are unchanged after selection.
+13. No executable selections in partial mode return the documented empty result without a database call.
+14. Verify data-frame columns, diagnostics structure, ordering, and stable alias mapping.
+
+### Integration tests
+
+With `CohortGenerator`, `DatabaseConnector`, `CirceR`, and a configured test CDM:
+
+1. Compile and generate at least two valid cohort definitions bound to the same exposure node.
+2. Verify distinct cohort IDs, correct node–alias mapping, and expected database row counts.
+3. Verify active-only behavior and both node-scope modes.
+4. Verify partial generation produces available cohorts and reports a missing required adjustment node.
+5. Verify an existing main or companion table causes an error **without changing existing data**.
+6. Verify invalid cohort JSON and generation errors do not produce a misleading success result.
+7. Verify a fresh table name permits a subsequent execution.
+8. Exercise a real condition cohort rather than relying solely on placeholder JSON.
+
+Use skips only when optional dependencies or the test CDM are genuinely unavailable; keep the selection tests runnable without them.
+
+## 7. Execution checklist
+
+1. [ ] Establish supported `CohortGenerator` and `CirceR` APIs and add the optional dependency.
+2. [ ] Implement argument validation and required-node calculation.
+3. [ ] Implement node and alias selection without graph mutation.
+4. [ ] Implement selection-aware strict and partial validation.
+5. [ ] Implement structured diagnostics and the extended result schema.
+6. [ ] Implement JSON-to-SQL compilation with node–alias error context.
+7. [ ] Implement fresh destination-table checks and deterministic ID assignment.
+8. [ ] Wire the executor to CohortGenerator, validate generation status, and count rows by assigned ID.
+9. [ ] Add database-independent tests for the full selection and validation matrix.
+10. [ ] Add real cohort-generation integration and destination-safety tests.
+11. [ ] Update roxygen documentation, README, vignette, and package overview.
+12. [ ] Regenerate documentation, render the overview, and run the test suite and package checks.

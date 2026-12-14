@@ -2,7 +2,7 @@
 % Please edit documentation in R/ExecuteDagPhenotypes.R
 \name{executeCausalGraphPhenotypes}
 \alias{executeCausalGraphPhenotypes}
-\title{Execute phenotype cohorts for all required DAG nodes}
+\title{Execute phenotype cohorts for selected DAG nodes}
 \usage{
 executeCausalGraphPhenotypes(
   causalGraph,
@@ -10,11 +10,15 @@ executeCausalGraphPhenotypes(
   cdmSchema,
   resultsSchema,
   cohortTable,
-  allowIncomplete = FALSE
+  allowIncomplete = FALSE,
+  nodeScope = "required",
+  generateAllBindings = FALSE,
+  nodesWithAllBindings = character(0),
+  allowPartialPhenotypes = FALSE
 )
 }
 \arguments{
-\item{causalGraph}{A \code{CausalGraph} object with validation passing.}
+\item{causalGraph}{A \code{CausalGraph} object.}
 
 \item{connectionDetails}{A \code{DatabaseConnector} connection details object.}
 
@@ -22,38 +26,94 @@ executeCausalGraphPhenotypes(
 
 \item{resultsSchema}{Results/cohort database schema name.}
 
-\item{cohortTable}{Cohort table name.}
+\item{cohortTable}{Cohort table name. Must not already exist in
+\code{resultsSchema}.}
 
-\item{allowIncomplete}{Logical. If \code{TRUE}, proceed even if adjustment sets are
-not recorded or identifiability cannot be confirmed; emits a warning. Default
-\code{FALSE}.}
+\item{allowIncomplete}{Logical. If \code{TRUE}, proceed even if adjustment sets
+are not recorded or identifiability cannot be confirmed; emits a warning.
+Does not relax phenotype requirements. Default \code{FALSE}.}
+
+\item{nodeScope}{Character scalar. \code{"required"} (default) selects exposures,
+outcomes and recorded adjustment-set members. \code{"allBound"} additionally
+selects other nodes that have bindings.}
+
+\item{generateAllBindings}{Logical scalar. If \code{TRUE}, select every
+registered binding alias on every selected node. Default \code{FALSE}.}
+
+\item{nodesWithAllBindings}{Character vector of node names. Select all
+aliases for these nodes while other selected nodes use their active
+binding. Cannot be combined with \code{generateAllBindings = TRUE}.}
+
+\item{allowPartialPhenotypes}{Logical scalar. If \code{TRUE}, permit required
+nodes with no executable selected binding, warn, and report them in the
+diagnostics instead of stopping. Default \code{FALSE}.}
 }
 \value{
 A \code{data.frame} with columns \code{node}, \code{cohortId}, \code{binding_type},
-\code{row_count}.
+\code{row_count} and \code{alias}, one row per successfully generated node-alias
+pair. \code{row_count} counts cohort rows, not distinct persons.
+
+The result carries a \code{phenotypeDiagnostics} attribute: a list with
+\code{requiredNodes}, \code{selectedNodes}, \code{missingRequired} (\code{node}, \code{reason}),
+\code{skippedBindings} (\code{node}, \code{alias}, \code{binding_type}, \code{reason}) and
+\code{partial}. Reasons are \code{unbound} or
+\code{no_executable_selected_binding} for missing required nodes, and
+\code{demographics_not_a_cohort} for skipped demographics bindings. Data-frame
+transformations may drop the attribute; save the diagnostics separately
+when an audit trail is required.
+
+A result row means cohort generation completed. It does not mean the
+phenotype is clinically valid or suitable for a particular treatment
+comparison or baseline window.
 }
 \description{
-Calls \code{validateCausalGraph()}, computes the required node set (exposures + outcomes +
-chosen adjustment set members), generates cohorts via \code{CohortGenerator},
-and returns a summary table.
+Generates OMOP cohort tables for phenotype bindings registered on a
+\code{CausalGraph}. By default it requires a complete set: every exposure,
+every outcome, and every member of each recorded adjustment set, using each
+node's active binding. \code{nodeScope}, \code{generateAllBindings} and
+\code{nodesWithAllBindings} widen the selection; \code{allowPartialPhenotypes} allows
+documented gaps in the required set.
 
-Hard-errors on:
-\itemize{
-\item Validation failures (subject to \code{allowIncomplete} for binding/adjustment checks).
-\item Any active \code{PhenotypeLibrary} binding that is still in reference mode.
-\item Any exposure-outcome pair with no valid adjustment set (unless
-\code{allowIncomplete = TRUE}, which emits a prominent warning and proceeds).
-}
+The executor calls \code{validateCausalGraph()} and enforces its exposure and
+outcome checks. Binding checks are made against the actual execution
+selection, not only the active bindings, so a non-active alternative can
+satisfy the selection when the options request it. The collider check is
+not fatal here; review the full validation result separately.
 
-Requires the \code{CohortGenerator} and \code{DatabaseConnector} packages (listed as
-\code{Suggests}); errors with install instructions if missing.
+Selected executable bindings (ATLAS JSON, Capr JSON, and resolved
+PhenotypeLibrary JSON) are compiled to SQL with CirceR and generated with
+CohortGenerator. Demographics bindings never produce a cohort. A selected
+unresolved PhenotypeLibrary reference always stops execution, including in
+partial mode. The executor requires the optional \code{DatabaseConnector},
+\code{CohortGenerator} and \code{CirceR} packages (listed under \code{Suggests}) and stops
+with install instructions when one is missing.
+
+Destination tables are handled conservatively. Every table returned by
+\code{CohortGenerator::getCohortTableNames()} for \code{cohortTable} must be absent
+from \code{resultsSchema}; existing tables are never appended to, truncated,
+dropped or overwritten. Choose a fresh \code{cohortTable} name for each run.
+Concurrent writers to the same destination are unsupported. If generation
+fails after table creation, the tables are left in place and may contain
+partial results.
+
+\code{allowIncomplete} retains its original purpose: relax the recorded
+adjustment-set and identifiability checks. It does not permit missing
+phenotypes; use \code{allowPartialPhenotypes} for that. Partial generation does
+not establish that the adjustment set is available for analysis, and it does
+not make an incomplete study valid. Obtain and map any missing covariates
+independently.
+
+\code{validateCausalGraph()} keeps its existing active-binding interpretation, so
+its \code{bindings_present} check is not the execution decision here. A partial
+run can be intentional even when that check fails. Inspect the named checks
+instead of requiring \code{overall} when partial generation is deliberate.
 }
 \examples{
 \dontrun{
 cd <- DatabaseConnector::createConnectionDetails(
   dbms = "duckdb", server = Eunomia::getEunomiaConnectionDetails()$server
 )
-result <- executeCausalGraphPhenotypes(causalGraph, cd, "main", "main", "cohort")
+result <- executeCausalGraphPhenotypes(causalGraph, cd, "main", "main", "cg_cohort")
 }
 
 }

@@ -18,7 +18,11 @@ setActiveBinding(causalGraph, node, alias)
 }
 \description{
 Changes which named binding alternative is active for a node. The active
-binding is the one used by \code{executeCausalGraphPhenotypes()} and serialization.
+binding is the default used by \code{executeCausalGraphPhenotypes()} and is the
+binding reflected by \code{validateCausalGraph()}. Other alternatives can still be
+selected explicitly for execution with \code{generateAllBindings = TRUE} or
+\code{nodesWithAllBindings}; changing the active binding is never required merely
+to generate an alternative.
 }
 \examples{
 causalGraph <- emptyCausalGraph("Example")

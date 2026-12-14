@@ -89,9 +89,27 @@ dag <- bindPhenotype(dag, "GI_Bleed",  type = "atlasJson", definition = atlas_js
 # Demographic metadata (no cohort generated)
 dag <- bindPhenotype(dag, "Age", type = "demographics", definition = "year_of_birth")
 
+# Keep an executable definition active for execution while retaining the
+# demographic metadata as an inactive alternative.
+dag <- bindPhenotype(
+  dag, "Age",
+  type       = "atlasJson",
+  definition = atlas_json,
+  alias      = "cohort"
+)
+dag <- setActiveBinding(dag, "Age", alias = "cohort")
+
+# Alternative executable definition, kept inactive by default
+dag <- bindPhenotype(
+  dag, "Celecoxib",
+  type       = "atlasJson",
+  definition = atlas_json,
+  alias      = "alternative"
+)
+
 # PhenotypeLibrary reference (resolved before entering a locked environment)
 commit <- paste(rep("a", 40), collapse = "")
-dag <- bindPhenotype(dag, "Celecoxib",
+dag <- bindPhenotype(dag, "GI_Bleed",
   type       = "PhenotypeLibrary",
   definition = list(phenotypeId = 1L, commitHash = commit),
   alias      = "pl_ref"
@@ -125,15 +143,37 @@ cd <- DatabaseConnector::createConnectionDetails(
   password = rstudioapi::askForPassword()
 )
 
+# Default: active bindings for exposures, outcomes and adjustment nodes.
+# The destination cohortTable must not already exist.
 result <- executeCausalGraphPhenotypes(
   dag,
   connectionDetails = cd,
   cdmSchema         = "cdm_v54",
   resultsSchema     = "results",
-  cohortTable       = "cohort"
+  cohortTable       = "nsaid_cohort"
 )
 print(result)
+
+# Generate both executable Celecoxib alternatives; other required nodes keep
+# their active binding. Use a fresh destination table for this run.
+multi_result <- executeCausalGraphPhenotypes(
+  dag,
+  connectionDetails    = cd,
+  cdmSchema            = "cdm_v54",
+  resultsSchema        = "results",
+  cohortTable          = "nsaid_cohort_alt",
+  nodesWithAllBindings = "Celecoxib"
+)
+print(multi_result)
+attr(multi_result, "phenotypeDiagnostics")
 ```
+
+`nodeScope = "allBound"` additionally includes other bound nodes, and
+`generateAllBindings = TRUE` selects every alias on every selected node.
+`allowPartialPhenotypes = TRUE` reports required nodes without an executable
+selected binding instead of stopping, but selected unresolved
+PhenotypeLibrary references still fail. Existing destination tables are
+never reused or modified.
 
 ## 10 — Export and re-import
 

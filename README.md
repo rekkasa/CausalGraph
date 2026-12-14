@@ -165,14 +165,14 @@ can still be imported.
 
 ## Execute cohorts in an OMOP CDM
 
-Cohort generation requires the optional `DatabaseConnector` and
-`CohortGenerator` packages, a configured CDM, and a writable results
-schema. Prepare a separate `study_graph` with clinically reviewed,
-executable cohort definitions for the exposure, outcome, and every node
-in the chosen adjustment set. Record a set for each exposure–outcome
-pair and resolve any needed PhenotypeLibrary references. The example
-graph above is not suitable for execution, even if its bookkeeping
-validation passes.
+Cohort generation requires the optional `DatabaseConnector`,
+`CohortGenerator`, and `CirceR` packages, a configured CDM, and a
+writable results schema. Prepare a separate `study_graph` with clinically
+reviewed, executable cohort definitions for the exposure, outcome, and
+every node in the chosen adjustment set. Record a set for each
+exposure–outcome pair and resolve any needed PhenotypeLibrary references.
+The example graph above is not suitable for execution, even if its
+bookkeeping validation passes.
 
 ``` r
 study_graph <- CausalGraph::resolvePhenotypes(
@@ -194,14 +194,52 @@ cohorts <- CausalGraph::executeCausalGraphPhenotypes(
   connectionDetails = connection_details,
   cdmSchema = "cdm",
   resultsSchema = "results",
-  cohortTable = "cohort"
+  cohortTable = "cg_study_cohort"
 )
 print(x = cohorts)
 ```
 
+By default, the executor generates the active binding of every required
+node: all exposures, all outcomes, and all members of every recorded
+adjustment set. `nodeScope = "allBound"` also includes other bound nodes.
+Set `generateAllBindings = TRUE` to generate every registered alias on
+every selected node, or name nodes in `nodesWithAllBindings` to generate
+their alternatives while other nodes keep their active binding. The
+active binding on the graph is never changed by execution.
+
+Each result row maps one node–alias pair to a generated `cohortId`, and
+the new `alias` column identifies the selected alternative. The result's
+`phenotypeDiagnostics` attribute records required and selected nodes,
+missing required nodes, skipped demographics bindings, and whether the
+run was partial. Data-frame transformations may drop this attribute, so
+save it separately when an audit trail is needed.
+
+`allowPartialPhenotypes = TRUE` permits required nodes with no executable
+selected binding, warns, and reports them in the diagnostics while
+generating the remaining cohorts. It does not permit unresolved
+PhenotypeLibrary references, invalid cohort JSON, or database failures.
+Partial generation does not establish that the adjustment set is
+available for analysis. `allowIncomplete` remains a separate option for
+relaxing adjustment-set and identifiability checks. Because
+`validateCausalGraph()` keeps its active-binding interpretation, its
+`overall` value may be `FALSE` when partial generation is deliberate;
+inspect the named checks instead of requiring `overall`.
+
+The destination must be fresh. Before creating anything, the executor
+checks the main cohort table and every companion table returned by
+`CohortGenerator::getCohortTableNames()`; if any exists, it stops and asks
+for a new `cohortTable` name. It never appends to, truncates, drops, or
+overwrites existing tables, and concurrent writers to the same
+destination are unsupported. If generation fails after table creation,
+the tables are left in place and may contain partial results. This is
+deliberate: choose a unique destination for each run rather than reusing
+a shared cohort table.
+
 Validation checks graph bookkeeping, not the clinical content of cohort
-definitions or the correctness of causal assumptions. Review its full
-result and your analysis design before generating cohorts.
+definitions or the correctness of causal assumptions. A generated cohort
+is not proof that its phenotype is clinically valid or suitable for a
+particular treatment comparison or baseline window. Review the full
+validation result and your analysis design before generating cohorts.
 
 ## License
 

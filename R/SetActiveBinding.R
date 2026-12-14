@@ -2,7 +2,11 @@
 #'
 #' @description
 #' Changes which named binding alternative is active for a node. The active
-#' binding is the one used by `executeCausalGraphPhenotypes()` and serialization.
+#' binding is the default used by `executeCausalGraphPhenotypes()` and is the
+#' binding reflected by `validateCausalGraph()`. Other alternatives can still be
+#' selected explicitly for execution with `generateAllBindings = TRUE` or
+#' `nodesWithAllBindings`; changing the active binding is never required merely
+#' to generate an alternative.
 #'
 #' @param causalGraph A `CausalGraph` object.
 #' @param node Node name (character scalar).

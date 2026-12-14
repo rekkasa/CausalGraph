@@ -39,3 +39,54 @@ makeLargeTestCausalGraph <- function() {
   causalGraph <- setOutcome(causalGraph,  "Outcome")
   causalGraph
 }
+
+makeTestCdmConnectionDetails <- function() {
+  # SQLite CDM fixtures store dates as Unix epoch seconds, matching the
+  # convention used by SqlRender's SQLite translation.
+  cdmPath <- tempfile(pattern = "cdm-", fileext = ".sqlite")
+  connectionDetails <- DatabaseConnector::createConnectionDetails(
+    dbms = "sqlite",
+    server = cdmPath
+  )
+  connection <- DatabaseConnector::connect(connectionDetails)
+  on.exit(DatabaseConnector::disconnect(connection), add = TRUE)
+
+  DatabaseConnector::executeSql(
+    connection = connection,
+    reportOverallTime = FALSE,
+    sql = paste(
+      "CREATE TABLE CONCEPT (concept_id INTEGER, concept_name VARCHAR(255));",
+      "INSERT INTO CONCEPT VALUES",
+      "  (1118084, 'Celecoxib'),",
+      "  (1124300, 'Diclofenac'),",
+      "  (192671, 'GI bleed');",
+      "CREATE TABLE OBSERVATION_PERIOD (",
+      "  observation_period_id INTEGER, person_id INTEGER,",
+      "  observation_period_start_date INTEGER,",
+      "  observation_period_end_date INTEGER);",
+      "INSERT INTO OBSERVATION_PERIOD VALUES",
+      "  (1, 1, 1230768000, 1356998400),",
+      "  (2, 2, 1230768000, 1356998400);",
+      "CREATE TABLE DRUG_EXPOSURE (",
+      "  drug_exposure_id INTEGER, person_id INTEGER,",
+      "  drug_concept_id INTEGER, visit_occurrence_id INTEGER,",
+      "  days_supply INTEGER, quantity INTEGER, refills INTEGER,",
+      "  drug_exposure_start_date INTEGER,",
+      "  drug_exposure_end_date INTEGER);",
+      "INSERT INTO DRUG_EXPOSURE VALUES",
+      "  (1, 1, 1118084, NULL, 14, 1, 0, 1262304000, 1263513600),",
+      "  (2, 2, 1118084, NULL, 14, 1, 0, 1264982400, 1266192000),",
+      "  (3, 1, 1124300, NULL, 14, 1, 0, 1267401600, 1268611200);",
+      "CREATE TABLE CONDITION_OCCURRENCE (",
+      "  condition_occurrence_id INTEGER, person_id INTEGER,",
+      "  condition_concept_id INTEGER, visit_occurrence_id INTEGER,",
+      "  condition_start_date INTEGER,",
+      "  condition_end_date INTEGER);",
+      "INSERT INTO CONDITION_OCCURRENCE VALUES",
+      "  (1, 1, 192671, NULL, 1275350400, 1275436800),",
+      "  (2, 2, 192671, NULL, 1277942400, 1278028800);"
+    )
+  )
+
+  connectionDetails
+}

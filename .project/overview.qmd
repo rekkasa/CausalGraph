@@ -59,9 +59,10 @@ Bind ATLAS JSON, Capr cohorts, PhenotypeLibrary references, or supported
 demographic columns to graph nodes. Bindings can have named alternatives and
 one active alias. Validation checks graph bookkeeping and required bindings;
 it does not establish clinical validity. `executeCausalGraphPhenotypes()`
-uses the recorded choices and executable active bindings to generate required
-cohorts in a target CDM. This last workflow needs database infrastructure and
-optional dependencies.
+uses the recorded choices and selected executable bindings—active bindings by
+default, optionally all alternatives—to generate cohorts in a target CDM. It
+can require a complete set or explicitly permit partial generation. This last
+workflow needs database infrastructure and optional dependencies.
 
 For interchange, the legacy JSON-LD lockfile remains a single-file format.
 `exportGraphBundle()` and `importGraphBundle()` use a separate directory
@@ -101,7 +102,7 @@ functions.
 | `setActiveBinding()` | Choose which registered binding is active. | Graph, node, existing alias. | Graph. | `R/SetActiveBinding.R` |
 | `resolvePhenotypes()` | Fetch and embed unresolved PhenotypeLibrary alternatives. | Graph; network access to the recorded GitHub commit. | Graph, with resolved JSON and SHA-256; aggregates fetch errors. | `R/ResolvePhenotypes.R` |
 | `plotCausalGraph()` | Draw a role-coloured hierarchical DAG. | Graph; optional `nodeColors`, `nodeSize`, `labelSize`, `edgeColor`. | A `ggplot` object. | `R/PlotCausalGraph.R` |
-| `executeCausalGraphPhenotypes()` | Generate cohorts for required nodes in a CDM. | Graph, `connectionDetails`, CDM and results schemas, cohort table, optional `allowIncomplete`. | Data frame: `node`, `cohortId`, `binding_type`, `row_count`; also writes database cohort tables. | `R/ExecuteDagPhenotypes.R` |
+| `executeCausalGraphPhenotypes()` | Generate selected phenotype cohorts in a CDM. | Graph, `connectionDetails`, CDM and results schemas, fresh cohort table, optional `allowIncomplete`, `nodeScope`, `generateAllBindings`, `nodesWithAllBindings`, `allowPartialPhenotypes`. | Data frame: `node`, `cohortId`, `binding_type`, `row_count`, `alias`, with `phenotypeDiagnostics` attribute; also writes database cohort tables. | `R/ExecuteDagPhenotypes.R` |
 | `exportCausalGraph()` | Write a JSON-LD study lockfile. | Graph and output path. | Path invisibly; writes a file. | `R/ExportCausalGraph.R` |
 | `exportGraphBundle()` | Write a validated three-file portable bundle. | Graph, existing destination, safe slug, optional description and structured authors, required SPDX licence. | Bundle directory invisibly; writes three files. | `R/ExportGraphBundle.R` |
 | `importCausalGraph()` | Reconstruct a graph from a lockfile. | JSON-LD file path. | New graph. | `R/ImportCausalGraph.R` |
@@ -147,6 +148,15 @@ internal and may change without notice.
 | `.sanitizeDagittyEdgeTokens()` | Replace `--` and `/` inside quoted strings. | Dagitty DSL string. | Sanitized string. | `R/FromDagitty.R` |
 | `.selectedNodesFromDsl()` | Extract nodes marked selected in a dagitty graph. | Dagitty object. | Character vector of selected node names. | `R/FromDagitty.R` |
 | `.setRole()` | Shared validation and assignment for role setters. | Graph, nodes, role. | Graph invisibly. | `R/SetRoles.R` |
+| `.select_phenotype_bindings()` | Compute required and selected nodes and expand active or all aliases without mutating the graph. | Graph, node scope, all-bindings flag, node names. | Selection rows plus missing and skipped-binding diagnostics. | `R/ExecuteDagPhenotypes.R` |
+| `.validate_phenotype_selection()` | Apply strict or partial phenotype requirements and build diagnostics. | Selection and partial flag. | Executable selection rows and diagnostics, or an error/warning. | `R/ExecuteDagPhenotypes.R` |
+| `.compile_phenotype_cohorts()` | Compile embedded cohort JSON to a `CohortGenerator` definition set. | Executable selection rows with cohort IDs. | Definition set and node–alias mapping. | `R/ExecuteDagPhenotypes.R` |
+| `.assert_fresh_cohort_tables()` | Refuse any existing destination or companion table. | Connection, results schema, cohort table names. | `TRUE` invisibly or an error. | `R/ExecuteDagPhenotypes.R` |
+| `.validate_execution_arguments()` | Check the executor's graph and selection options. | Graph, scope, logical flags and node names. | `TRUE` invisibly or an error. | `R/ExecuteDagPhenotypes.R` |
+| `.classify_phenotype_binding()` | Classify a selected binding for execution. | Binding-data list. | `demographics`, `unresolved`, or `executable`. | `R/ExecuteDagPhenotypes.R` |
+| `.require_phenotype_dependencies()` | Check optional execution packages. | None. | `TRUE` invisibly or installation guidance in an error. | `R/ExecuteDagPhenotypes.R` |
+| `.assert_generation_complete()` | Check generation statuses and reported cohort IDs when statuses are available. | Status result, expected IDs, results schema. | `TRUE` invisibly or an error warning about possible partial results. | `R/ExecuteDagPhenotypes.R` |
+| `.emptyPhenotypeResult()` | Construct an empty execution result. | Diagnostics list. | Zero-row data frame with diagnostics attribute. | `R/ExecuteDagPhenotypes.R` |
 | `.resolveOneBinding()` | Download one commit-pinned PhenotypeLibrary definition. | Binding-data list. | Resolved binding with JSON and hash. | `R/BindPhenotype.R` |
 | `.coerceConceptId()` | Validate an optional concept ID. | Scalar value. | Positive integer or `NA_integer_`. | `R/Utils.R` |
 | `.demographicsColumns` | Supply supported OMOP `PERSON` columns. | None; internal constant. | Character vector. | `R/BindPhenotype.R` |
@@ -161,6 +171,8 @@ internal and may change without notice.
 | `.toBundleJson()` / `.toBundleFileText()` / `.parseBundleText()` / `.readBundleJsonFile()` | Serialize and parse bundle JSON deterministically. | Document, text or path. | JSON text or parsed document. | `R/GraphBundleFormat.R` |
 | `.validateJsonSchema()` | Validate a document against the supported draft 2020-12 keyword subset. | Document, schema, label. | `TRUE` invisibly or an error. | `R/GraphBundleFormat.R` |
 | `.jsonSchemaErrors()` / `.resolveJsonSchemaReference()` / `.jsonTypeMatches()` / `.jsonValuesEqual()` / `.jsonPatternMatches()` / `.jsonFormatError()` | Support recursive schema validation. | Schema fragments and values. | Error vector or match/format result. | `R/GraphBundleFormat.R` |
+| `.isJsonObject()` / `.isJsonArray()` / `.jsonValueTypeName()` / `.jsonValueDescription()` | Identify or describe parsed JSON values for schema validation. | Parsed value. | Logical or character description. | `R/GraphBundleFormat.R` |
+| `.jsonSchemaKnownKeywords` | List schema keywords handled by the internal validator. | None; internal constant. | Character vector. | `R/GraphBundleFormat.R` |
 | `.validateBundleSchema()` / `.bundleSchemaPath()` | Load a pinned schema from `inst/schema/` and validate a document. | Document, schema file name, label. | `TRUE` invisibly or an error. | `R/GraphBundleFormat.R` |
 | `.bundleDescription()` / `.bundleLicense()` / `.bundleAuthors()` / `.bundleNullableString()` / `.bundleRequiredString()` / `.isValidOrcid()` / `.normalizeBundleAgent()` / `.normalizeBundleAffiliation()` | Resolve and validate publication metadata. | Caller overrides and study metadata. | Value plus a missing flag, or normalized agents. | `R/GraphBundleFormat.R` |
 | `.buildCausalJsonDocument()` / `.buildPhenotypesDocument()` / `.buildPackageStateDocument()` | Convert a graph into the three bundle documents. | Graph, publication metadata and node IDs. | Named lists ready for JSON serialization. | `R/GraphBundleFormat.R` |
@@ -169,6 +181,7 @@ internal and may change without notice.
 | `.checkCompanionFileReference()` / `.checkBundleCompanionAgreement()` | Verify filename and SHA-256 links between files. | Companion documents and graph hash. | Character vector of errors. | `R/GraphBundleFormat.R` |
 | `.checkBundlePackageVersion()` | Enforce major-version compatibility and warn on other differences. | Bundle package version. | `TRUE` invisibly, warning or error. | `R/GraphBundleFormat.R` |
 | `.bundleLookup()` | Look up a key in a named vector without subscript errors. | Named vector, key, fallback. | Value or fallback. | `R/GraphBundleFormat.R` |
+| `.bindingDataFromBundle()` | Reconstruct a stored binding alternative from a bundle record. | Phenotype alternative record. | Package binding-data list. | `R/ImportGraphBundle.R` |
 | `omop_domains` | Supply accepted domain names. | None; internal constant. | Character vector. | `R/Omop-domains.R` |
 
 The bundle constants `.causalJsonSchemaUrl`, `.bundlePhenotypesFile`,
@@ -202,7 +215,8 @@ real phenotype are marked and are not executed during rendering.
 | Convert an existing `dagitty` DAG: `fromDagitty()` | [Import a dagitty graph](#import-a-dagitty-graph) |
 | Export and restore a portable three-file graph bundle: `exportGraphBundle()`, `importGraphBundle()` | [Save and load a portable graph bundle](#save-and-load-a-portable-graph-bundle) |
 | Export and restore the legacy JSON-LD lockfile: `exportCausalGraph()`, `importCausalGraph()` | [Save and reload a legacy lockfile](#save-and-reload-a-legacy-lockfile) |
-| Generate cohorts in a configured CDM: `executeCausalGraphPhenotypes()` | [Generate cohorts in an OMOP CDM](#generate-cohorts-in-an-omop-cdm) (external infrastructure; not rendered) |
+| Generate selected phenotype cohorts in a configured CDM: `executeCausalGraphPhenotypes()` | [Generate cohorts in an OMOP CDM](#generate-cohorts-in-an-omop-cdm) (external infrastructure; not rendered) |
+| Inspect partial-generation diagnostics without a database | [Inspect partial phenotype diagnostics](#inspect-partial-phenotype-diagnostics) |
 
 This package's current export/import and validation behavior is also covered
 by `tests/testthat/`; see the inventory below for internal helpers.
@@ -526,6 +540,18 @@ user interface.
   identifier; supplied IDs must be positive and optional domains must be
   supported. This makes graph structure independent from a potentially
   incomplete concept mapping.
+- **Select phenotypes explicitly at execution.** The active binding remains
+  the default, but execution can select all alternatives or alternatives for
+  named nodes. Selection is computed without changing the graph. Result rows
+  map node–alias pairs to cohort IDs; diagnostics report permitted gaps.
+- **Require fresh destination tables.** Execution refuses existing main or
+  companion cohort tables rather than appending to or replacing data from
+  another run. This conservative policy trades convenience for an explicit
+  destination per execution and avoids silent cohort-ID collisions.
+- **Keep partial generation separate from incomplete adjustment checks.**
+  `allowIncomplete` relaxes adjustment-set and identifiability checks only.
+  `allowPartialPhenotypes` permits missing executable phenotypes and reports
+  them; neither option makes a study causally valid.
 
 ## Save and reload a legacy lockfile
 
@@ -550,10 +576,10 @@ should be reviewed and versioned.
 
 ## Generate cohorts in an OMOP CDM
 
-Cohort generation requires `DatabaseConnector`, `CohortGenerator`, access to
-a configured CDM and a writable results schema. Use actual validated cohort
-definitions, resolve any active PhenotypeLibrary references, record a set for
-every exposure–outcome pair, and inspect validation before running. The
+Cohort generation requires `DatabaseConnector`, `CohortGenerator`, `CirceR`,
+access to a configured CDM and a writable results schema. Use actual validated
+cohort definitions, resolve any selected PhenotypeLibrary references, record a
+set for every exposure–outcome pair, and inspect validation before running. The
 example below is intentionally not evaluated and assumes a suitably prepared
 `studyGraph`; the illustrative graph above is not ready for execution.
 
@@ -572,21 +598,139 @@ cohorts <- executeCausalGraphPhenotypes(
 	connectionDetails = connectionDetails,
 	cdmSchema = "cdm",
 	resultsSchema = "results",
-	cohortTable = "cohort"
+	cohortTable = "study_cohort"
 )
 print(cohorts)
+
+# Generate every alternative registered on the Treatment node; other required
+# nodes keep their active binding. Use a fresh destination table.
+multiCohorts <- executeCausalGraphPhenotypes(
+	causalGraph = studyGraph,
+	connectionDetails = connectionDetails,
+	cdmSchema = "cdm",
+	resultsSchema = "results",
+	cohortTable = "study_cohort_alt",
+	nodesWithAllBindings = "Treatment"
+)
+print(multiCohorts)
+attr(multiCohorts, "phenotypeDiagnostics")
 ```
 
-Execution considers exposures, outcomes and members of recorded adjustment
-sets, and excludes demographic-only bindings from cohort generation. With
-the default `allowIncomplete = FALSE`, missing recorded sets or required
-bindings stop execution. `allowIncomplete = TRUE` relaxes those checks and
-warns when no candidate adjustment set is found, but missing non-demographic
-bindings and unresolved active PhenotypeLibrary references still stop
-execution. It does not make an invalid causal analysis valid. The executor
-checks exposure and outcome roles, binding/adjustment checks and
-identifiability, but does not stop on the validation collider check; review
-the full validation result yourself.
+The default selection is the active binding of every required node:
+exposures, outcomes and members of every recorded adjustment set.
+`nodeScope = "allBound"` also selects other nodes that have bindings.
+`generateAllBindings = TRUE` selects every alias on every selected node, while
+`nodesWithAllBindings` selects all aliases only for the named nodes. Selection
+is stable for the same graph and options; cohort IDs are assigned sequentially
+to selected executable node–alias pairs. Execution never changes which binding
+is active.
+
+The result has one row per generated node–alias pair and adds an `alias`
+column after the existing columns. Its `phenotypeDiagnostics` attribute records
+`requiredNodes`, `selectedNodes`, `missingRequired` (`unbound` or
+`no_executable_selected_binding`), `skippedBindings` (demographics bindings)
+and `partial`. Data-frame transformations may drop attributes, so save the
+diagnostics separately for an audit trail. A generated row means generation
+completed, not that the phenotype is clinically valid.
+
+The mapping follows the graph's stored construct order and, for nodes expanded
+to all alternatives, the stored alias order. The `row_count` column counts
+cohort rows, not distinct people. `nodesWithAllBindings` must name bound nodes
+in the selected scope and cannot be combined with `generateAllBindings = TRUE`.
+Required nodes are still checked in `"allBound"` scope even when unbound.
+
+With the default `allowPartialPhenotypes = FALSE`, a required node without an
+executable selected cohort stops execution. `allowPartialPhenotypes = TRUE`
+emits a warning, reports the node and reason in diagnostics, and generates the
+remaining selected cohorts. If no executable cohorts remain, it returns a
+zero-row result and diagnostics without connecting to the database. Selected
+unresolved PhenotypeLibrary references, invalid cohort JSON, compilation
+failures and database errors remain fatal. Partial generation does not
+establish that the adjustment set is available for analysis.
+
+The destination must be fresh. Before creating anything, the executor checks
+the main cohort table and every companion table returned by
+`CohortGenerator::getCohortTableNames()`; if any exists, it stops and asks for
+a new `cohortTable` name. It never appends to, truncates, drops or overwrites
+existing tables, and concurrent writers to the same destination are
+unsupported. This is a deliberate change from the previous executor's implicit
+table handling. If generation fails after table creation, the tables are left
+in place and may contain partial results.
+
+`allowIncomplete` remains a separate option for relaxing missing recorded
+adjustment sets and identifiability checks; it does not permit missing
+phenotypes. The executor checks exposure and outcome roles, adjustment-set and
+identifiability conditions, and the execution-specific selection. It does not
+stop on the validation collider check. Because `validateCausalGraph()` keeps
+its active-binding interpretation, `validation$overall` can be `FALSE` when a
+partial run is deliberate; inspect the named checks instead of requiring
+`overall`. Review the full validation result yourself.
+
+The selection and validation matrix is covered by
+`tests/testthat/test-phenotype-selection.R`. The integration tests in
+`tests/testthat/test-executeDagPhenotypes.R` use the temporary synthetic SQLite
+CDM in `tests/testthat/helper-fixture.R` to check cohort generation, row
+counts, alias mapping, partial generation and destination-table safety. These
+tests require the optional execution packages and `RSQLite`, and are skipped
+on CRAN. They do not validate clinical phenotypes or substitute for a test
+against the analyst's database platform.
+
+## Inspect partial phenotype diagnostics
+
+This database-independent example starts from the graph above, selects only
+demographic bindings and deliberately allows incomplete phenotype coverage.
+The warning is expected; it is suppressed here so the structured report is
+easy to inspect. Since no executable bindings remain, the function does not
+connect to a database or require the optional execution packages.
+
+```{r}
+partial_graph <- graph$clone(deep = TRUE)
+partial_graph <- CausalGraph::bindPhenotype(
+  causalGraph = partial_graph,
+  node = "Treatment",
+  type = "demographics",
+  definition = "gender_concept_id",
+  alias = "person_column"
+)
+partial_graph <- CausalGraph::setActiveBinding(
+  causalGraph = partial_graph,
+  node = "Treatment",
+  alias = "person_column"
+)
+partial_graph <- CausalGraph::bindPhenotype(
+  causalGraph = partial_graph,
+  node = "Outcome",
+  type = "demographics",
+  definition = "year_of_birth",
+  alias = "person_column"
+)
+partial_graph <- CausalGraph::setActiveBinding(
+  causalGraph = partial_graph,
+  node = "Outcome",
+  alias = "person_column"
+)
+partial_result <- suppressWarnings(
+  expr = CausalGraph::executeCausalGraphPhenotypes(
+    causalGraph = partial_graph,
+    connectionDetails = NULL,
+    cdmSchema = "unused",
+    resultsSchema = "unused",
+    cohortTable = "unused",
+    allowPartialPhenotypes = TRUE
+  )
+)
+partial_diagnostics <- attr(
+  x = partial_result,
+  which = "phenotypeDiagnostics"
+)
+partial_result
+partial_diagnostics$missingRequired
+partial_diagnostics$skippedBindings
+stopifnot(
+  nrow(x = partial_result) == 0L,
+  partial_diagnostics$partial
+)
+```
 
 Finally, the direct constructor and cloning are available when needed:
 
@@ -597,6 +741,14 @@ independent <- graph$clone(deep = TRUE)
 
 # What changed and why
 
+- **2026-12-14 — Configurable phenotype generation:** `executeCausalGraphPhenotypes()`
+  now supports required or all-bound node scopes, global or node-specific
+  all-alias selection, and explicit partial generation. Selected bindings are
+  compiled from Circe JSON to SQL with `CirceR` before database work. Results
+  add an `alias` column and `phenotypeDiagnostics`; destinations must be fresh
+  main and companion tables and are never overwritten or appended to. This
+  implements
+  [the configurable phenotype generation plan](TASKS/002-configurable-phenotype-generation.qmd).
 - **2026-12-13 — CausalGraph rename:** The package namespace, R6 class, and
   graph-specific function names now use `CausalGraph`. Named graph arguments
   use `causalGraph`. Existing version 1 bundles and JSON-LD lockfiles can
