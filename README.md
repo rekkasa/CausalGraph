@@ -49,37 +49,30 @@ graph <- CausalGraph::emptyCausalGraph(
   author = "Study team"
 ) |>
 CausalGraph::addNode(
-  causalGraph = graph,
   name = "Confounder"
 ) |>
 CausalGraph::addNode(
-  causalGraph = graph,
   name = "Treatment",
   conceptId = 2L,
   domain = "Drug"
 ) |>
 CausalGraph::addNode(
-  causalGraph = graph,
   name = "Outcome",
   conceptId = 3L,
   domain = "Condition"
 ) |>
 CausalGraph::addCausal(
-  causalGraph = graph,
   cause = "Confounder",
   effect = c("Treatment", "Outcome")
 ) |>
 CausalGraph::addCausal(
-  causalGraph = graph,
   cause = "Treatment",
   effect = "Outcome"
 ) |>
 CausalGraph::setExposure(
-  causalGraph = graph,
   node = "Treatment"
 ) |>
 CausalGraph::setOutcome(
-  causalGraph = graph,
   node = "Outcome"
 )
 
@@ -98,24 +91,21 @@ graph <- CausalGraph::setAdjustmentSet(
 # Illustrative JSON only: not a real cohort definition.
 example_json <- '{"ConceptSets":[],"PrimaryCriteria":{"CriteriaList":[]}}'
 graph <- CausalGraph::bindPhenotype(
-  causalGraph = graph,
   node = "Treatment",
   type = "atlasJson",
   definition = example_json
 ) |>
 CausalGraph::bindPhenotype(
-  causalGraph = graph,
   node = "Outcome",
   type = "atlasJson",
   definition = example_json
 ) |>
 CausalGraph::bindPhenotype(
-  causalGraph = graph,
   node = "Confounder",
   type = "atlasJson",
   definition = example_json
-) |>
-CausalGraph::validateCausalGraph(
+)
+validation <- CausalGraph::validateCausalGraph(
   causalGraph = graph
 )
 validation$checks
