@@ -47,40 +47,38 @@ graph <- CausalGraph::emptyCausalGraph(
   name = "Illustrative treatment study",
   description = "An example causal study",
   author = "Study team"
-)
-
-graph <- CausalGraph::addNode(
+) |>
+CausalGraph::addNode(
   causalGraph = graph,
   name = "Confounder"
-)
-graph <- CausalGraph::addNode(
+) |>
+CausalGraph::addNode(
   causalGraph = graph,
   name = "Treatment",
   conceptId = 2L,
   domain = "Drug"
-)
-graph <- CausalGraph::addNode(
+) |>
+CausalGraph::addNode(
   causalGraph = graph,
   name = "Outcome",
   conceptId = 3L,
   domain = "Condition"
-)
-
-graph <- CausalGraph::addCausal(
+) |>
+CausalGraph::addCausal(
   causalGraph = graph,
   cause = "Confounder",
   effect = c("Treatment", "Outcome")
-)
-graph <- CausalGraph::addCausal(
+) |>
+CausalGraph::addCausal(
   causalGraph = graph,
   cause = "Treatment",
   effect = "Outcome"
-)
-graph <- CausalGraph::setExposure(
+) |>
+CausalGraph::setExposure(
   causalGraph = graph,
   node = "Treatment"
-)
-graph <- CausalGraph::setOutcome(
+) |>
+CausalGraph::setOutcome(
   causalGraph = graph,
   node = "Outcome"
 )
@@ -104,20 +102,20 @@ graph <- CausalGraph::bindPhenotype(
   node = "Treatment",
   type = "atlasJson",
   definition = example_json
-)
-graph <- CausalGraph::bindPhenotype(
+) |>
+CausalGraph::bindPhenotype(
   causalGraph = graph,
   node = "Outcome",
   type = "atlasJson",
   definition = example_json
-)
-graph <- CausalGraph::bindPhenotype(
+) |>
+CausalGraph::bindPhenotype(
   causalGraph = graph,
   node = "Confounder",
   type = "atlasJson",
   definition = example_json
-)
-validation <- CausalGraph::validateCausalGraph(
+) |>
+CausalGraph::validateCausalGraph(
   causalGraph = graph
 )
 validation$checks
