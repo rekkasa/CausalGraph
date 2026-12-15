@@ -105,7 +105,7 @@ functions.
 | `bindPhenotype()` | Register an executable or demographic binding. | Graph, node, type, type-specific definition, optional alias and `bundle`. | Graph. | `R/BindPhenotype.R` |
 | `setActiveBinding()` | Choose which registered binding is active. | Graph, node, existing alias. | Graph. | `R/SetActiveBinding.R` |
 | `resolvePhenotypes()` | Fetch and embed unresolved PhenotypeLibrary alternatives. | Graph; network access to the recorded GitHub commit. | Graph, with resolved JSON and SHA-256; aggregates fetch errors. | `R/ResolvePhenotypes.R` |
-| `plotCausalGraph()` | Draw a role-coloured hierarchical DAG. | Graph; optional `nodeColors`, `nodeSize`, `labelSize`, `edgeColor`. | A `ggplot` object. | `R/PlotCausalGraph.R` |
+| `plotCausalGraph()` | Draw a role-coloured hierarchical DAG with Graphviz-routed edges. | Graph; optional `nodeColors`, `nodeSize`, `labelSize`, `edgeColor`. | A `ggplot` object. | `R/PlotCausalGraph.R` |
 | `executeCausalGraphPhenotypes()` | Generate selected phenotype cohorts in a CDM. | Graph, `connectionDetails`, CDM and results schemas, fresh cohort table, optional `allowIncomplete`, `nodeScope`, `generateAllBindings`, `nodesWithAllBindings`, `allowPartialPhenotypes`. | Data frame: `node`, `cohortId`, `binding_type`, `row_count`, `alias`, with `phenotypeDiagnostics` attribute; also writes database cohort tables. | `R/ExecuteDagPhenotypes.R` |
 | `exportCausalGraph()` | Write a JSON-LD study lockfile. | Graph and output path. | Path invisibly; writes a file. | `R/ExportCausalGraph.R` |
 | `exportGraphBundle()` | Write a validated three-file portable bundle. | Graph, existing destination, safe slug, optional description and structured authors, required SPDX licence. | Bundle directory invisibly; writes three files. | `R/ExportGraphBundle.R` |
@@ -173,7 +173,12 @@ internal and may change without notice.
 | `.demographicsColumns` | Supply supported OMOP `PERSON` columns. | None; internal constant. | Character vector. | `R/BindPhenotype.R` |
 | `detectCycle()` | Detect a cycle introduced by a proposed edge. | Edge data frame, new cause and effect. | Cycle path vector or `NULL`. | `R/Utils.R` |
 | `rebuildDagitty()` | Rebuild the derived DAG from stored tables. | Constructs, edges and roles data frames. | `dagitty` object. | `R/Utils.R` |
-| `buildSugiyamaLayout()` | Calculate a left-to-right graph layout. | Graph. | `ggraph` layout data. | `R/PlotCausalGraph.R` |
+| `build_dot_layout()` / `build_dot_source()` | Lay out a graph and route splines with Graphviz `dot -Tjson`. | Node and edge data, label size and marker size. | Node boxes and routed Bézier edge geometry. | `R/PlotCausalGraph.R` |
+| `parse_dot_layout()` / `parse_edge_positions()` / `snap_tip_to_boundary()` | Parse and validate Graphviz node and edge geometry. | Parsed JSON, input nodes and edges. | Coordinates, spline segments and boundary arrow tips. | `R/PlotCausalGraph.R` |
+| `build_graph_grob()` / `makeContent.causal_graph_grob()` / `compute_graph_transform()` | Draw boxes, labels, splines and arrows using one scale-to-fit transform. | Layout, colours and sizes. | Grid grob. | `R/PlotCausalGraph.R` |
+| `dot_executable()` / `run_dot_process()` / `escape_dot_label()` | Run Graphviz safely and encode DOT labels. | Executable discovery, temporary files and labels. | Executable path, process status and quoted labels. | `R/PlotCausalGraph.R` |
+| `validate_node_colors()` / `validate_color()` / `validate_numeric_scalar()` / `parse_dot_numbers()` / `parse_dot_scalar()` / `contrast_text_color()` / `themed_plot()` | Validate plot inputs and geometry and provide shared rendering helpers. | Colours, sizes, Graphviz values or plot object. | Validated values, parsed numbers or formatted plot. | `R/PlotCausalGraph.R` |
+| `points_per_mm` | Convert ggplot millimetres to Graphviz and grid points. | None; internal constant. | Numeric conversion factor. | `R/PlotCausalGraph.R` |
 | `%||%` | Substitute a fallback for `NULL` or scalar `NA`. | Value and fallback. | Chosen value. | `R/ImportCausalGraph.R` |
 | `.makeNodeId()` | Derive a deterministic CausalJSON-safe node ID from a label. | Node name. | `n_` plus a truncated SHA-256 token. | `R/GraphBundleFormat.R` |
 | `.bundleNodeIdMap()` | Complete and persist a graph's node ID map. | Graph. | Named character vector. | `R/GraphBundleFormat.R` |

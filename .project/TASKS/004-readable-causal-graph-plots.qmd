@@ -1,0 +1,133 @@
+# Code Implementation Plan
+
+## Overview
+
+Replace the two current `plotCausalGraph()` rendering paths with one deterministic, left-to-right, label-aware layout and routed-edge renderer for graphs of every size. Use Graphviz `dot` for hierarchical placement and spline routing, and render the resulting geometry as a ggplot-compatible grid grob so that edges and their node boxes share the same coordinates.
+
+## Reference and observed baseline
+
+- The requested `~/poster-causal-graph/.../014-causal-graph-setup.svg` is actually available locally at `~/ohdsi-causal-graph-poster/.project/CONVERSATIONS/figures/014-causal-graph-setup.svg`; its adjacent `.dot` file is the source. It contains 20 nodes and 41 edges, `rankdir=LR`, `nodesep=0.3`, `ranksep=1.0`, `splines=spline`, rounded, filled, label-sized boxes, and curved arrows. Two explicit rank constraints and several semantic categories are specific to that illustration.
+- Reproduced its node labels and 41 directed edges using `addNode()` and `addCausal()`, marked choice as exposure, bleeding as outcome, and the two unmeasured nodes as unobserved, and rendered `plotCausalGraph()` to `/tmp/opencode/causal-graph-current.png` at 24.5 by 11.8 inches. The resulting straight edges crowd together and several arrowheads terminate away from the displayed labels. The reproduction script is `/tmp/opencode/recreate-causal-graph.R` for this session only; the implementation must create a durable, self-contained fixture.
+- Root cause: `buildSugiyamaLayout()` places points without label dimensions; the large-graph `geom_label_repel()` subsequently moves the labels while edges retain the original point coordinates and a fixed 3 mm cap. The small-graph point and label layers also do not share an edge boundary. Label size decreases with graph size, making large plots harder to read.
+- Graphviz `dot` is not installed in the current environment. The existing reproduction was rendered as PNG; SVG export additionally lacked `svglite`, and PDF export failed on the environment's font setup. Do not treat this as a successful Graphviz comparison.
+
+## Assumptions and decisions
+
+- The reference is a visual target, not a request for pixel-identical coordinates or those two manually specified rank groups. Graph structure, measured/unmeasured status and role priority remain the source of truth; do not infer clinical categories from labels. Keep the existing six role colors and legend by default, rather than inventing the reference's extra categories.
+- `dot` is a required system dependency for plotting, not for loading or otherwise using the package. Fail with an actionable installation message if missing or unsuccessful; never silently revert to the old, misleading plot. No R package should run installation commands. Graphviz output may vary slightly by version or font.
+- Preserve the public function signature, return a `ggplot` supporting `+`, and preserve named color overrides and exposure > outcome > unobserved > adjusted > selected > plain precedence. Explicit `labelSize` continues to control the baseline text size; default it to 3.5 for all graph sizes. In the unified box style, `nodeSize = NULL` or `0` draws no separate point; a positive explicit `nodeSize` draws a centered marker behind the label within its box. Document that the old size-dependent point defaults and label shrinking are intentionally discontinued. Preserve bold text for active non-demographics bindings on *all* graph sizes.
+- Geometry is a single scale-to-fit drawing, like an SVG: resizing the panel scales labels, boxes, arrows, and spacing together. `labelSize` therefore sets the layout's nominal font size rather than a fixed physical size at arbitrary output dimensions. Recommend exporting larger plots at a sufficiently large size; no automatic method can guarantee legibility for an arbitrarily dense graph in a fixed panel.
+
+## Language and stack
+
+- **Language:** R >= 4.2, existing camelCase naming, `::` for package calls, `stop(..., call. = FALSE)` for input errors.
+- **Libraries:** existing `ggplot2`, `grid`, `jsonlite`, `testthat`; Graphviz `dot` executable. Use `dot -Tjson` to retrieve structured node and Bézier geometry rather than parsing SVG or plain text. Graphviz must support JSON output; report unsupported output clearly.
+- Keep existing `ggraph`, `ggrepel`, and `igraph` dependencies unless a separate package-wide audit establishes that removal is safe. Do not add a Graphviz R package or a raster-image dependency.
+
+## File layout
+
+```text
+R/
+  PlotCausalGraph.R                 (modify)
+tests/testthat/
+  helper-plot-fixture.R             (new)
+  test-plotDag.R                    (modify)
+man/
+  plotCausalGraph.Rd                (modify; generated)
+DESCRIPTION                         (modify)
+README.md                           (modify)
+.project/overview.qmd               (modify; preserve existing edits)
+```
+
+## Module specs
+
+### `R/PlotCausalGraph.R` — modify
+
+**Responsibility:** Convert graph data into safe DOT, obtain label-aware layout and route geometry, and produce a single scalable ggplot drawing.
+
+#### `plotCausalGraph(causalGraph, nodeColors = NULL, nodeSize = NULL, labelSize = NULL, edgeColor = "#444444")`
+
+- **Inputs:** Existing `CausalGraph`; optional named `character` color vector; `nodeSize` and `labelSize` numeric scalars, `NULL` or nonnegative (label size strictly positive); and scalar valid R color `edgeColor`. Validate overrides as named, unique, recognized roles and valid colors. Invalid values stop with the argument name. Continue to reject a non-`CausalGraph` with the existing error.
+- **Returns:** `ggplot` object; no printing or graph mutation. Draw a titled causal-role legend for roles actually present, with override colors. `+ ggtitle()`, themes and `ggsave()` remain usable.
+- **Empty graph:** return an empty themed ggplot without requiring `dot`; a singleton or disconnected graph uses the normal layout.
+- **Pseudocode:**
+  1. Read `constructs()`, `edges()`, `roles()`, and `bindings()` once; derive the role and bound status by node name as in the existing code. Retain all nodes, including isolated nodes.
+  2. Resolve and validate defaults and color overrides. Generate internal node IDs `n1`, `n2`, … in construct order; map original names only to labels, never to DOT identifiers.
+  3. Call `buildDotLayout()` with graph, labels, binding-derived font weight, nominal font size, and an effective minimum box size based on explicit `nodeSize`. Convert the returned paths and rectangles to `buildGraphGrob()`.
+  4. Return a ggplot containing the grob as one annotation, with graph aspect ratio and equal coordinate scale, no graph axes, and sufficient margins. Add an invisible role-mapped layer for a normal `scale_fill_manual()` legend; ensure the legend does not change the graph's coordinate geometry. Role fills and bound status are encoded inside the grob. The entire graph stays together under resize.
+
+#### `buildDotLayout(nodes, edges, labelSize, nodeSize)` — internal
+
+- **Inputs:** `nodes` data frame with `id`, `name`, `role` character and `bound` logical; `edges` data frame with character `cause`, `effect` referencing names; `labelSize` positive numeric scalar in ggplot millimetres; `nodeSize` nonnegative numeric scalar.
+- **Returns:** list `width`, `height` numeric in Graphviz points; `nodes` data frame `id`, `name`, `role`, `bound`, `x`, `y`, `width`, `height` (coordinates and dimensions in points); `edges` list with one item per input edge, each containing `cause`, `effect`, and numeric matrix `control` with columns `x`, `y`, in cubic Bézier order, plus numeric length-two `tip`.
+- **Errors:** Missing or unsupported `dot`, nonzero exit, invalid or incomplete JSON, missing/multiple expected nodes or edges, and nonfinite/invalid geometry: stop with a concise `Graphviz dot` error and installation/diagnostic advice. Include stderr for a failed process. Clean temporary files even on failure.
+- **Pseudocode:**
+  1. Set DOT graph attributes `rankdir=LR`, `nodesep=0.3`, `ranksep=1.0`, `splines=spline`, `outputorder=edgesfirst`, `pad=0.3`; set node `shape=box`, `style=rounded`, `fontname=Helvetica`, `margin=\"0.18,0.12\"`, font size `labelSize * 72.27 / 25.4` points, and bold font on bound nodes. Expand minimum box size if a positive marker requires it. Use Graphviz's label measurement, not character-count estimates.
+  2. Quote DOT labels using a dedicated encoder: escape backslash, double quote, and carriage return; encode actual newline as DOT `\\n`; preserve UTF-8. Never interpolate user names as DOT syntax. Use generated ASCII IDs in all edge statements.
+  3. Find the executable with `Sys.which(\"dot\")`, write UTF-8 DOT to a temporary file, and invoke `system2()` with file paths for stdout and stderr. Read JSON with `jsonlite::fromJSON(..., simplifyVector = FALSE)`. Specify no shell interpolation of labels. Allow no external URLs or file references in generated DOT.
+  4. Parse `bb`, node `pos`, `width`, and `height` (Graphviz node dimensions are inches, multiply by 72). Translate by the bounding box minimum; retain original names through IDs, including Unicode, quotes, and embedded newlines.
+  5. Parse each edge's `pos`: take the `e,x,y` endpoint as the target-boundary tip and parse the remaining coordinates as the spline's 3k+1 control points. Support multiple spline segments separated by semicolons as distinct control matrices for the same edge; only the last segment gets the arrow. Match edge `tail` and `head` Graphviz object IDs back to generated node IDs and ensure a one-to-one match with input edges. Handle edges with no supplied routes as an error, not a dropped edge.
+  6. Return all geometry in one coordinate system. Do not use igraph dummy vertices as real nodes, displace labels after routing, or use fixed circular end caps.
+
+#### `buildGraphGrob(layout, colors, edgeColor, labelSize, nodeSize)` — internal
+
+- **Inputs:** `buildDotLayout()` result; named role-color `character` vector; valid edge-color string; nominal positive label size and nonnegative marker size.
+- **Returns:** a grid `gTree` with edges first and boxes/text second. Node rectangles, text and Bézier paths share normalized coordinates derived from Graphviz's bounding box; each box is centered at its node and its dimensions are exactly those returned by Graphviz. Use rounded rectangles with modest corners; preserve exact outer bounds.
+- **Pseudocode:**
+  1. Create a custom `makeContent` method (or equivalent grid draw-time grob) that measures the available viewport and chooses `scale = min(panel width / graph width, panel height / graph height)`. Center the graph, convert all Graphviz points using that same scale, and derive font size, line width, corner radius, marker size, and arrowhead size from it. This prevents edge/label drift on resize. Keep graph clipping within its allocated panel.
+  2. Draw each cubic spline with `grid::bezierGrob()` using Graphviz control points; add a short final tangent from the last control point to Graphviz's `e` tip with a closed `grid::arrow()`. The arrow tip must land at the target boundary, not the label center or an arbitrary circular cap. Draw all edges underneath all boxes. Do not substitute independent straight lines or ggrepel leader segments.
+  3. Draw each rounded box using its role fill and a consistent contrasting border; draw optional point behind its centered text and bound labels in bold. Use actual newlines and the same Helvetica-family metrics specified to Graphviz. Draw text at Graphviz's nominal font size times the shared scale.
+  4. Use grid grobs only, not a pre-rendered SVG/PNG, so the result remains vector output in vector devices. Document that different font substitution can change text fit slightly. Ensure node geometry and arrows remain aligned even if the user exports at a different aspect ratio.
+
+**Dependencies:** `grid`, `ggplot2`, `jsonlite`, and external `dot`. Check Graphviz's JSON fields and Bézier endpoint semantics against a real installed Graphviz before coding the parser; add tests using real `dot`, not hand-waved endpoint offsets.
+
+### `tests/testthat/helper-plot-fixture.R` — new
+
+**Responsibility:** Provide reproducible graph fixtures without depending on the poster repository.
+
+- `makePosterPlotGraph()` returns a `CausalGraph` with the 20 node labels and all 41 directed edges from the reference DOT (including isolated-from-some-paths `refill`), the same four role assignments used in the baseline above, and multiline labels. Encode data directly as R vectors/data frames; use only public graph constructors. No rank constraints or extra categorical color assignments.
+- Provide additional small fixture(s) with one node, isolated components, a branching long-edge DAG, and labels containing quotes, backslashes, newlines and non-ASCII text.
+
+### `tests/testthat/test-plotDag.R` — modify
+
+**Responsibility:** Replace class-only coverage with reproducible semantic, geometric and rendering regression checks while retaining the existing public API tests.
+
+- Tests not requiring `dot`: input validation, empty graph and the actionable missing-executable path (mock `Sys.which` via a package-local wrapper). Integration tests require `dot`; skip with a clear reason if unavailable, and require a CI job where `dot` is installed so integration tests cannot always be skipped.
+- On the poster fixture, verify exactly 20 boxes and 41 directed paths, finite geometry, all labels retained, non-overlapping node rectangles, and all target tips lie on their target bounding-box boundary within 0.1 point; verify path endpoints connect to their tip without an observable gap. Repeat at 11 and 10 nodes to rule out the old rendering discontinuity.
+- Independently verify edges are cubic routes with valid 3k+1 controls, directions and role/edge color mapping, not merely a ggplot class. Verify multiple incoming/outgoing edges do not all collapse to identical routes; render the fixture and visually compare against the supplied reference at 24.5 × 11.8 inches. Record the human visual comparison as an implementation acceptance step, not a brittle exact-image assertion.
+- Test repeated layout calls for stable geometry within the same Graphviz version; exercise chain, diamond, dense branching, long labels, explicit line breaks, disconnected graph, empty graph, Unicode and DOT metacharacters. Confirm no nodes or edges are lost and no fake dummy vertices are exposed.
+- Test custom `nodeColors`, `edgeColor`, `nodeSize`, `labelSize`, binding emphasis and role precedence. Check that `plotCausalGraph(g) + ggplot2::ggtitle(...)` builds, and render at two panel sizes/aspect ratios to confirm every box, arrow tip and path uses the same transform. Test `ggsave()` with a standard available device and no interactive display.
+- Verify missing/failed/unsupported `dot` errors, malformed JSON errors, and temporary-file cleanup, using mocks for failures. No external poster files or network required.
+
+### `DESCRIPTION` — modify
+
+Declare `SystemRequirements: Graphviz (dot with JSON output)` and retain existing R dependencies. This is a system executable requirement, not an `Imports` entry.
+
+### `man/plotCausalGraph.Rd` — modify (generated)
+
+Regenerate from roxygen; describe the unified layout, changed defaults, node marker semantics, binding emphasis, Graphviz requirement, rendering and scaling limitations, output sizing, colors, and `ggplot` extensibility.
+
+### `README.md` and `.project/overview.qmd` — modify
+
+Document Graphviz installation/check (`Sys.which(\"dot\")`), plotting requirements, default box style and recommended large export dimensions; revise existing plotting descriptions/examples. Preserve the pre-existing uncommitted changes in `.project/overview.qmd`. If the project's overview workflow applies, refresh its symbol inventory and render it, without overwriting unrelated edits.
+
+## Data flow
+
+```text
+CausalGraph tables -> role/binding map -> safe DOT -> dot -Tjson
+  -> validated node boxes + routed edge splines -> shared-scale grid grob
+  -> ggplot annotation + role legend -> interactive or vector/raster output
+```
+
+## Execution checklist
+
+1. [ ] Install Graphviz in the development/CI environment; verify `dot -Tjson` and inspect actual JSON for a small DAG, multiline labels, and multi-segment routes.
+2. [ ] Add the 20-node/41-edge reference fixture and additional edge-case graphs; verify exact node and edge counts.
+3. [ ] Implement argument validation, role priority, binding status and empty-graph handling.
+4. [ ] Implement safe DOT encoding, executable discovery, subprocess cleanup and actionable failures.
+5. [ ] Implement and unit-test structured Graphviz JSON parsing, coordinate conversion and spline/arrow endpoint mapping.
+6. [ ] Implement the draw-time, shared-scale vector grid grob and ggplot legend; replace both old rendering branches.
+7. [ ] Add geometric, deterministic, API-compatibility, error, resizing and device-render tests; ensure an environment with Graphviz executes integration tests.
+8. [ ] Render the poster fixture at 24.5 × 11.8 inches; visually compare to the reference for readable boxes, distributed routes and boundary-attached arrows. Record any remaining crossings and limitations rather than claiming exact reproduction.
+9. [ ] Update roxygen, regenerate `man/plotCausalGraph.Rd`, declare the system requirement, update README and overview while preserving existing work.
+10. [ ] Run the complete test suite and package check; render the overview if tooling is available, and report missing dependencies or skipped tests explicitly.

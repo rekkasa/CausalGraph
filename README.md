@@ -165,6 +165,14 @@ plot <- CausalGraph::plotCausalGraph(
 print(x = plot)
 ```
 
+Plotting requires the Graphviz `dot` executable with JSON output support on
+`PATH`; check with `Sys.which("dot")`. The package does not install Graphviz.
+`plotCausalGraph()` places label-sized, role-coloured boxes left to right and
+routes every edge as a spline ending at its target box boundary. All graph sizes
+use the same box, label, and binding-emphasis rules. Geometry scales
+proportionally to fit the panel, so export large or dense graphs at a larger
+size with `ggplot2::ggsave()` to keep labels legible.
+
 Bindings can also use Capr cohorts, PhenotypeLibrary references, or
 supported demographic columns, with alternative bindings selected by
 alias. A PhenotypeLibrary reference requires a phenotype ID and a
