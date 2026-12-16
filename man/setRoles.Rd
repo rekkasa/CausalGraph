@@ -28,9 +28,9 @@ setSelected(causalGraph, node)
 \code{causalGraph}, invisibly.
 }
 \description{
-Five functions that assign \code{dagitty}-compatible causal roles to nodes.
-Each accepts a character vector of node names. The role is stored internally
-and reflected in the \code{dagitty} graph immediately.
+Five functions that assign causal roles to nodes. Each accepts a character
+vector of node names. Roles are stored independently of the native \code{caugi}
+graph and are used by adjustment inference.
 
 Disallowed combinations:
 \itemize{

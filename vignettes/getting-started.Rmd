@@ -56,14 +56,29 @@ dag <- setOutcome(dag,  "GI_Bleed")
 
 ## 3 — Compute and record adjustment sets
 
-```{r adjustment-sets}
-sets <- getMinimalAdjustmentSet(dag)
-print(sets)
+The `optimal`, `parents`, and `backdoor` strategies produce one candidate
+each, not an exhaustive enumeration. An unavailable candidate includes a
+reason; an empty vector is a valid empty set. The backdoor search respects
+adjusted, unobserved, and selected roles. The other strategies are validated
+against those roles rather than modified to satisfy them.
 
-dag <- setAdjustmentSet(dag, "Celecoxib", "GI_Bleed", index = 1L)
+```{r adjustment-sets}
+sets <- CausalGraph::getAdjustmentSets(
+  causalGraph = dag
+)
+print(x = sets)
+
+dag <- CausalGraph::setAdjustmentSet(
+  causalGraph = dag,
+  exposure = "Celecoxib",
+  outcome = "GI_Bleed",
+  type = "backdoor"
+)
 ```
 
 ## 4 — Check selection bias
+
+This bounded path-text diagnostic is not a definitive test of selection bias.
 
 ```{r selection-bias}
 sb <- checkSelectionBias(dag)

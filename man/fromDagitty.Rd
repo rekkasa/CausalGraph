@@ -51,20 +51,14 @@ DSL and confuses the parser even inside quoted strings.
 }
 
 OMOP-specific fields (\code{conceptId}, \code{domain}) are set to \code{NA} for every node.
-Non-directed edges (\verb{<->}, \verb{--}) are silently dropped.
+Non-directed edges, non-DAG graph types and cycles are rejected.
 }
 \examples{
-g <- dagitty::dagitty("dag { X [exposure]; Y [outcome]; Z -> X; Z -> Y; X -> Y }")
-causalGraph <- fromDagitty(g, name = "My Study")
-causalGraph
-
-# Raw string pasted from dagitty.io also works:
-dagStr <- 'dag { bb="0,0,1,1"
-  X [exposure,pos="0.2,0.5"]
-  Y [outcome,pos="0.8,0.5"]
-  Z [pos="0.5,0.1"]
-  Z -> X; Z -> Y; X -> Y }'
-causalGraph <- fromDagitty(dagStr, name = "My Study")
+if (requireNamespace(package = "dagitty", quietly = TRUE)) {
+  dag_text <- "dag { X [exposure]; Y [outcome]; Z -> X; Z -> Y; X -> Y }"
+  graph <- fromDagitty(dagittyGraph = dag_text, name = "My Study")
+  print(x = graph)
+}
 
 }
 \seealso{
@@ -73,6 +67,7 @@ Other construction:
 \code{\link[=addEdgesFromCsv]{addEdgesFromCsv()}},
 \code{\link[=addNode]{addNode()}},
 \code{\link[=addNodesFromCsv]{addNodesFromCsv()}},
-\code{\link[=emptyCausalGraph]{emptyCausalGraph()}}
+\code{\link[=emptyCausalGraph]{emptyCausalGraph()}},
+\code{\link[=fromCaugi]{fromCaugi()}}
 }
 \concept{construction}

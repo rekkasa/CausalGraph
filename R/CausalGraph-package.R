@@ -2,7 +2,6 @@
 "_PACKAGE"
 
 #' @importFrom R6 R6Class
-#' @importFrom dagitty dagitty adjustmentSets paths parents
 #' @importFrom ggraph ggraph create_layout geom_edge_link geom_node_point geom_node_label theme_graph circle
 #' @importFrom igraph graph_from_data_frame
 #' @importFrom ggrepel geom_label_repel

@@ -1,9 +1,9 @@
 #' Set causal roles on DAG nodes
 #'
 #' @description
-#' Five functions that assign `dagitty`-compatible causal roles to nodes.
-#' Each accepts a character vector of node names. The role is stored internally
-#' and reflected in the `dagitty` graph immediately.
+#' Five functions that assign causal roles to nodes. Each accepts a character
+#' vector of node names. Roles are stored independently of the native `caugi`
+#' graph and are used by adjustment inference.
 #'
 #' Disallowed combinations:
 #' - `exposure` + `adjusted` on the same node.

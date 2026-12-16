@@ -15,41 +15,54 @@ plotCausalGraph(
 \arguments{
 \item{causalGraph}{A \code{CausalGraph} object.}
 
-\item{nodeColors}{Named character vector of hex colours keyed by role name
-(\code{"exposure"}, \code{"outcome"}, \code{"unobserved"}, \code{"adjusted"}, \code{"selected"},
-\code{"plain"}). Overrides defaults for the specified roles.}
+\item{nodeColors}{Optional named character vector of valid R colours keyed
+by role name (\code{"exposure"}, \code{"outcome"}, \code{"unobserved"}, \code{"adjusted"},
+\code{"selected"}, \code{"plain"}). Names must be unique and recognised. Overrides
+defaults for the specified roles.}
 
-\item{nodeSize}{Numeric. Point size. Defaults to \code{10} for small graphs
-(\verb{<= 10} nodes) and \code{0} for large graphs (\verb{> 10} nodes). Explicit values
-override the automatic default in both modes.}
+\item{nodeSize}{Optional nonnegative numeric scalar. \code{NULL} or \code{0} draws no
+separate marker inside a node box. A positive value requests a centered
+marker behind the label and enlarges boxes when needed to contain it.
+Defaults to \code{NULL}.}
 
-\item{labelSize}{Numeric. Label text size (ggplot units). Defaults to \code{3.5}
-for small graphs and \code{max(2.0, 3.5 - (n - 10) / 10)} for large graphs.
-Explicit values override the automatic default in both modes.}
+\item{labelSize}{Optional positive numeric scalar giving the nominal label
+text size in ggplot millimetres. Defaults to \code{3.5} for every graph size.}
 
-\item{edgeColor}{Character. Edge colour, default \code{"#444444"}.}
+\item{edgeColor}{Character scalar. A valid R colour for edges and arrows,
+default \code{"#444444"}.}
 }
 \value{
 A \code{ggplot2} object. Never prints; supports \code{+} extensibility.
 }
 \description{
-Renders a \code{CausalGraph} as a \code{ggplot2} object coloured by causal role,
-using a Sugiyama hierarchical layout (via \code{ggraph} and \code{igraph}) oriented
-left-to-right so causal flow reads naturally from exposure to outcome.
+Renders a \code{CausalGraph} as a \code{ggplot2} object coloured by causal role.
+Graphviz \code{dot} calculates a deterministic left-to-right hierarchical layout
+using measured node labels, and routes every edge as a cubic spline between
+its source and target boxes. A single draw-time transform scales boxes,
+routed edges, arrow tips, labels, and text together to fit the panel.
 
-Graphs with more than 10 nodes automatically switch to a label-only
-rendering mode: nodes are invisible (\code{nodeSize = 0}) and labels are drawn
-with \code{ggrepel::geom_label_repel()} to prevent overlap. In this mode
-\code{labelSize} scales inversely with node count (floor \code{2.0}), and nodes with
-an active non-demographics binding are shown in \strong{bold} label text. Role
-colour is applied as label background fill, consistent with the small-graph
-style. Explicit user-supplied values for \code{nodeSize} and \code{labelSize} override
-the automatic large-graph defaults.
+All graphs use the same rendering path: rounded label-sized boxes are filled
+by role, and nodes with an active non-demographics binding are shown in
+\strong{bold} text. Graphs with more than ten nodes no longer switch to repelled
+labels or shrink their text automatically. Every edge arrow ends at the
+boundary of its target box.
+
+Plotting requires the Graphviz \code{dot} executable with JSON output support on
+\code{PATH}; check with \code{Sys.which("dot")}. The package does not install Graphviz.
+Graphviz output can vary slightly by version and font substitution.
+
+Geometry is scaled proportionally to fit the available panel, so resizing a
+plot scales text, boxes, strokes, and arrows together. \code{labelSize} sets the
+nominal text size in the layout rather than a fixed physical size at every
+output dimension. For dense or large graphs, export at a larger size with
+\code{ggplot2::ggsave()} so labels remain legible; no automatic method can make
+an arbitrarily dense graph readable in a fixed panel.
 
 Default colour scheme (by role): exposure \verb{#1f77b4}, outcome \verb{#d62728},
 unobserved \verb{#7f7f7f}, adjusted \verb{#2ca02c}, selected \verb{#ff7f0e}, plain
 \verb{#cccccc}. Pass a named character vector to \code{nodeColors} to override
-per-role defaults.
+per-role defaults. Role precedence is exposure, outcome, unobserved,
+adjusted, selected, then plain.
 }
 \examples{
 causalGraph <- emptyCausalGraph("Example")
@@ -60,12 +73,14 @@ causalGraph <- addCausal(causalGraph, "Confounder", c("Exposure", "Outcome"))
 causalGraph <- addCausal(causalGraph, "Exposure",  "Outcome")
 causalGraph <- setExposure(causalGraph, "Exposure")
 causalGraph <- setOutcome(causalGraph,  "Outcome")
-p <- plotCausalGraph(causalGraph)
+if (nzchar(Sys.which("dot"))) {
+  p <- plotCausalGraph(causalGraph)
+}
 
 }
 \seealso{
 Other analytics:
-\code{\link[=getMinimalAdjustmentSet]{getMinimalAdjustmentSet()}},
+\code{\link[=getAdjustmentSets]{getAdjustmentSets()}},
 \code{\link[=setAdjustmentSet]{setAdjustmentSet()}}
 }
 \concept{analytics}

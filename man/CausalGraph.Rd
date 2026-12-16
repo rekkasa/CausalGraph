@@ -4,10 +4,10 @@
 \alias{CausalGraph}
 \title{CausalGraph: OMOP-anchored Causal DAG Container}
 \description{
-Central study container holding a \code{dagitty} graph, a construct dictionary
-anchored to OMOP Standard Concept IDs, a phenotype binding registry, and
-study metadata. All mutating methods return \code{invisible(self)} to enable
-pipe-friendly incremental construction.
+Central study container holding graph tables, a construct dictionary,
+a phenotype binding registry, and study metadata. Native \code{caugi} and
+legacy \code{dagitty} views are built on demand. All mutating methods return
+\code{invisible(self)} to enable pipe-friendly incremental construction.
 }
 \details{
 CausalGraph R6 Class
@@ -30,6 +30,7 @@ validation, analytics, binding, execution, and serialization families.
   \itemize{
     \item \href{#method-CausalGraph-initialize}{\code{CausalGraph$new()}}
     \item \href{#method-CausalGraph-print}{\code{CausalGraph$print()}}
+    \item \href{#method-CausalGraph-caugiGraph}{\code{CausalGraph$caugiGraph()}}
     \item \href{#method-CausalGraph-dagittyGraph}{\code{CausalGraph$dagittyGraph()}}
     \item \href{#method-CausalGraph-constructs}{\code{CausalGraph$constructs()}}
     \item \href{#method-CausalGraph-edges}{\code{CausalGraph$edges()}}
@@ -91,10 +92,22 @@ validation, analytics, binding, execution, and serialization families.
 }
 
 \if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-CausalGraph-caugiGraph"></a>}}
+\if{latex}{\out{\hypertarget{method-CausalGraph-caugiGraph}{}}}
+\subsection{\code{CausalGraph$caugiGraph()}}{
+  Build a fresh \code{caugi} DAG from the stored graph tables.
+  \subsection{Usage}{
+    \if{html}{\out{<div class="r">}}
+    \preformatted{CausalGraph$caugiGraph()}
+    \if{html}{\out{</div>}}
+  }
+}
+
+\if{html}{\out{<hr>}}
 \if{html}{\out{<a id="method-CausalGraph-dagittyGraph"></a>}}
 \if{latex}{\out{\hypertarget{method-CausalGraph-dagittyGraph}{}}}
 \subsection{\code{CausalGraph$dagittyGraph()}}{
-  Return the \code{dagitty} graph object.
+  Build an optional legacy \code{dagitty} inspection view.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
     \preformatted{CausalGraph$dagittyGraph()}

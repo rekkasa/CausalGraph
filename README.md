@@ -42,55 +42,104 @@ show the API. The JSON is **not** a validated or executable cohort
 definition. Review adjustment sets and replace the example bindings with
 appropriate definitions before a real analysis.
 
+The DAG contains a confounder of treatment and outcome, a predictor of
+treatment only, a predictor of outcome only, and a mediator on a causal
+path from treatment to outcome. For the total effect of treatment, these
+assumptions lead to different adjustment candidates:
+
+| Strategy | Example adjustment set |
+| --- | --- |
+| `optimal` | `Confounder`, `OutcomePredictor` |
+| `parents` | `Confounder`, `TreatmentPredictor` |
+| `backdoor` | `Confounder` |
+
+All three block the confounding path in this example. The outcome predictor
+can improve precision, while the treatment-only predictor is included among
+the treatment's parents. The mediator is not included because adjusting for
+it would block part of the treatment's effect. These results depend on the
+graph and the assumptions behind it, not just the labels assigned to nodes.
+
+The native DAG and adjustment engine is `caugi`; installing it from source
+requires Rust/Cargo and `xz`. Dagitty is optional and is used only for the
+legacy import and inspection interfaces. The `optimal`, `parents`, and
+`backdoor` strategies return one result each, not an exhaustive enumeration.
+An unavailable strategy supplies a reason; an empty vector is a valid result.
+Role constraints are applied to backdoor searches and checked against the
+other two candidates. `index = 0L` records an empty set without validating it;
+positive numeric indices are no longer accepted. Recalculate choices after
+changing the graph or its roles.
+
 ``` r
 graph <- CausalGraph::emptyCausalGraph(
   name = "Illustrative treatment study",
   description = "An example causal study",
   author = "Study team"
 ) |>
-CausalGraph::addNode(
-  name = "Confounder"
-) |>
-CausalGraph::addNode(
-  name = "Treatment",
-  conceptId = 2L,
-  domain = "Drug"
-) |>
-CausalGraph::addNode(
-  name = "Outcome",
-  conceptId = 3L,
-  domain = "Condition"
-) |>
-CausalGraph::addCausal(
-  cause = "Confounder",
-  effect = c("Treatment", "Outcome")
-) |>
-CausalGraph::addCausal(
-  cause = "Treatment",
-  effect = "Outcome"
-) |>
-CausalGraph::setExposure(
-  node = "Treatment"
-) |>
-CausalGraph::setOutcome(
-  node = "Outcome"
-)
+  CausalGraph::addNode(
+    name = "Confounder"
+  ) |>
+  CausalGraph::addNode(
+    name = "TreatmentPredictor"
+  ) |>
+  CausalGraph::addNode(
+    name = "OutcomePredictor"
+  ) |>
+  CausalGraph::addNode(
+    name = "Mediator"
+  ) |>
+  CausalGraph::addNode(
+    name = "Treatment",
+    conceptId = 2L,
+    domain = "Drug"
+  ) |>
+  CausalGraph::addNode(
+    name = "Outcome",
+    conceptId = 3L,
+    domain = "Condition"
+  ) |>
+  CausalGraph::addCausal(
+    cause = "Confounder",
+    effect = c("Treatment", "Outcome")
+  ) |>
+  CausalGraph::addCausal(
+    cause = "TreatmentPredictor",
+    effect = "Treatment"
+  ) |>
+  CausalGraph::addCausal(
+    cause = "OutcomePredictor",
+    effect = "Outcome"
+  ) |>
+  CausalGraph::addCausal(
+    cause = "Treatment",
+    effect = c("Mediator", "Outcome")
+  ) |>
+  CausalGraph::addCausal(
+    cause = "Mediator",
+    effect = "Outcome"
+  ) |>
+  CausalGraph::setExposure(
+    node = "Treatment"
+  ) |>
+  CausalGraph::setOutcome(
+    node = "Outcome"
+  )
 
-sets <- CausalGraph::getMinimalAdjustmentSet(
+sets <- CausalGraph::getAdjustmentSets(
   causalGraph = graph
 )
 print(x = sets)
-# Review the candidates before choosing an index.
+# Review the candidates before choosing a strategy.
 graph <- CausalGraph::setAdjustmentSet(
   causalGraph = graph,
   exposure = "Treatment",
   outcome = "Outcome",
-  index = 1L
+  type = "backdoor"
 )
 
 # Illustrative JSON only: not a real cohort definition.
 example_json <- '{"ConceptSets":[],"PrimaryCriteria":{"CriteriaList":[]}}'
 graph <- CausalGraph::bindPhenotype(
+  causalGraph = graph,
   node = "Treatment",
   type = "atlasJson",
   definition = example_json
@@ -115,6 +164,14 @@ plot <- CausalGraph::plotCausalGraph(
 )
 print(x = plot)
 ```
+
+Plotting requires the Graphviz `dot` executable with JSON output support on
+`PATH`; check with `Sys.which("dot")`. The package does not install Graphviz.
+`plotCausalGraph()` places label-sized, role-coloured boxes left to right and
+routes every edge as a spline ending at its target box boundary. All graph sizes
+use the same box, label, and binding-emphasis rules. Geometry scales
+proportionally to fit the panel, so export large or dense graphs at a larger
+size with `ggplot2::ggsave()` to keep labels legible.
 
 Bindings can also use Capr cohorts, PhenotypeLibrary references, or
 supported demographic columns, with alternative bindings selected by

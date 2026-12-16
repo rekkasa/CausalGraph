@@ -1,3 +1,5 @@
+testthat::skip_if_not_installed(pkg = "dagitty")
+
 basicDagitty <- function() {
   dagitty::dagitty("dag { X [exposure]; Y [outcome]; Z -> X; Z -> Y; X -> Y }")
 }
@@ -51,12 +53,12 @@ test_that("directed edges are imported", {
   expect_true(any(edges$cause == "X" & edges$effect == "Y"))
 })
 
-test_that("non-directed edges are dropped", {
-  g   <- dagitty::dagitty("mag { X <-> Y; X -> Z }")
-  graph <- fromDagitty(g, "Study")
-  expect_equal(nrow(graph$edges()), 1L)
-  expect_equal(graph$edges()$cause[1],  "X")
-  expect_equal(graph$edges()$effect[1], "Z")
+testthat::test_that("non-directed graphs are rejected", {
+  graph <- dagitty::dagitty(x = "mag { X <-> Y; X -> Z }")
+  testthat::expect_error(
+    object = fromDagitty(dagittyGraph = graph, name = "Study"),
+    regexp = "acyclic directed DAG"
+  )
 })
 
 test_that("edge evidence is NA", {

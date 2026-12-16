@@ -32,7 +32,8 @@ statistical models are outside the package's current functionality.
 
 The central `CausalGraph` is an R6 object: it holds study metadata, a
 construct dictionary, edges and evidence notes, roles, phenotype bindings,
-chosen adjustment sets, and a derived `dagitty` graph. R6 objects are mutable:
+chosen adjustment sets, and on-demand `caugi` and `dagitty` graph views. R6
+objects are mutable:
 assigning `other <- graph` creates another reference to the same object. Use
 `graph$clone(deep = TRUE)` when independent subsequent changes are needed.
 Most mutation functions return the same object invisibly for chaining.
@@ -46,13 +47,15 @@ bundle format is separate from that lockfile.
 
 # How it works
 
-Start with `emptyCausalGraph()` or convert a `dagitty` graph with
-`fromDagitty()`. `addNode()` and `addCausal()` maintain the construct and edge
-tables in a `CausalGraph` R6 object; each mutation rebuilds its derived
-`dagitty` graph. Nodes may have no OMOP concept ID, or one optional positive
+Start with `emptyCausalGraph()` or convert a native graph with `fromCaugi()`.
+`fromDagitty()` is an optional compatibility import. `addNode()` and
+`addCausal()` maintain the construct and edge
+tables in a `CausalGraph` R6 object. The `caugiGraph()` accessor builds a fresh
+native DAG from those tables; the legacy Dagitty view is also built on demand.
+Adjustment inference uses `caugi`. Nodes may have no OMOP concept ID, or one optional positive
 ID and a domain from the bundled list. CSV helpers validate batches before
-insertion. Assign exposure, outcome, and other roles; use `dagitty` to inspect
-candidate adjustment sets, then record the selected set for every
+insertion. Assign exposure, outcome, and other roles; inspect the named
+adjustment strategies, then record the selected set for every
 exposure–outcome pair.
 
 Bind ATLAS JSON, Capr cohorts, PhenotypeLibrary references, or supported
@@ -85,6 +88,7 @@ functions.
 | `CausalGraph` | R6 class and generator for a study graph. | `$new(name, version, description, author, orcid)` | Mutable `CausalGraph` instance. | `R/CausalGraph.R` |
 | `emptyCausalGraph()` | Create an empty study graph. | Name; optional version, description, author, ORCID. | New graph. | `R/EmptyCausalGraph.R` |
 | `fromDagitty()` | Convert a dagitty object or DSL string to a graph. | Dagitty object or string and study metadata. | Graph with directed edges and roles; OMOP fields are `NA`. | `R/FromDagitty.R` |
+| `fromCaugi()` | Convert a simple caugi DAG to a graph. | caugi DAG and study metadata. | Graph preserving nodes and directed edges, without roles or OMOP data. | `R/FromCaugi.R` |
 | `addNode()` | Add one named construct; the OMOP concept anchor is optional. | Graph, unique name, optional positive concept ID, optional domain. | Graph. | `R/AddNode.R` |
 | `addNodesFromCsv()` | Add constructs from a CSV after pre-validation. | Graph and CSV path; required column `name`, optional `conceptId` and `domain`. | Graph. | `R/AddNodesFromCsv.R` |
 | `addCausal()` | Add directed edges, rejecting duplicates and cycles. | Graph, cause and effect names, optional evidence; vectors are pairwise or broadcast from a scalar. | Graph. | `R/AddCausal.R` |
@@ -94,14 +98,14 @@ functions.
 | `setUnobserved()` | Mark latent or unobserved nodes. | Graph and node names. | Graph. | `R/SetRoles.R` |
 | `setAdjusted()` | Mark nodes as adjusted in the graph. | Graph and node names. | Graph. | `R/SetRoles.R` |
 | `setSelected()` | Mark nodes conditioned on by selection. | Graph and node names. | Graph. | `R/SetRoles.R` |
-| `getMinimalAdjustmentSet()` | Ask `dagitty` for minimal sets for every exposure–outcome pair. | Graph with roles. | Named list of class `omop_adjustment_sets`; one list of candidate vectors per pair. | `R/GetMinimalAdjustmentSet.R` |
-| `setAdjustmentSet()` | Record a candidate adjustment set for one pair. | Graph, exposure, outcome, candidate index. | Graph. | `R/SetAdjustmentSet.R` |
+| `getAdjustmentSets()` | Compute named adjustment strategies for every exposure–outcome pair. | Graph and strategy type, default `"all"`. | Named list of `nodes` and `reason` results per strategy. | `R/GetAdjustmentSets.R` |
+| `setAdjustmentSet()` | Record a strategy for one pair, or an unchecked empty override. | Graph, exposure, outcome, `type` or `index = 0L`. | Graph. | `R/SetAdjustmentSet.R` |
 | `checkSelectionBias()` | List paths containing each selected node for each exposure–outcome pair. | Graph with exposure, outcome and selected roles. | Data frame: `selected_node`, `exposure`, `outcome`, `opened_backdoor_path`. | `R/CheckSelectionBias.R` |
 | `validateCausalGraph()` | Check roles, recorded sets, required bindings, and potential adjusted colliders. | Graph. | List with `overall` and named `checks`, each with `pass` and `message`. | `R/ValidateCausalGraph.R` |
 | `bindPhenotype()` | Register an executable or demographic binding. | Graph, node, type, type-specific definition, optional alias and `bundle`. | Graph. | `R/BindPhenotype.R` |
 | `setActiveBinding()` | Choose which registered binding is active. | Graph, node, existing alias. | Graph. | `R/SetActiveBinding.R` |
 | `resolvePhenotypes()` | Fetch and embed unresolved PhenotypeLibrary alternatives. | Graph; network access to the recorded GitHub commit. | Graph, with resolved JSON and SHA-256; aggregates fetch errors. | `R/ResolvePhenotypes.R` |
-| `plotCausalGraph()` | Draw a role-coloured hierarchical DAG. | Graph; optional `nodeColors`, `nodeSize`, `labelSize`, `edgeColor`. | A `ggplot` object. | `R/PlotCausalGraph.R` |
+| `plotCausalGraph()` | Draw a role-coloured hierarchical DAG with Graphviz-routed edges. | Graph; optional `nodeColors`, `nodeSize`, `labelSize`, `edgeColor`. | A `ggplot` object. | `R/PlotCausalGraph.R` |
 | `executeCausalGraphPhenotypes()` | Generate selected phenotype cohorts in a CDM. | Graph, `connectionDetails`, CDM and results schemas, fresh cohort table, optional `allowIncomplete`, `nodeScope`, `generateAllBindings`, `nodesWithAllBindings`, `allowPartialPhenotypes`. | Data frame: `node`, `cohortId`, `binding_type`, `row_count`, `alias`, with `phenotypeDiagnostics` attribute; also writes database cohort tables. | `R/ExecuteDagPhenotypes.R` |
 | `exportCausalGraph()` | Write a JSON-LD study lockfile. | Graph and output path. | Path invisibly; writes a file. | `R/ExportCausalGraph.R` |
 | `exportGraphBundle()` | Write a validated three-file portable bundle. | Graph, existing destination, safe slug, optional description and structured authors, required SPDX licence. | Bundle directory invisibly; writes three files. | `R/ExportGraphBundle.R` |
@@ -118,6 +122,7 @@ All methods belong to `CausalGraph` and are defined in
 | `$initialize()` / `$new()` | Initialize graph and study metadata. | Name and optional version, description, author, ORCID. | New graph via `$new()`. | `R/CausalGraph.R` |
 | `$print()` | Print a compact graph summary. | None. | Graph invisibly; prints counts, roles and binding summary. | `R/CausalGraph.R` |
 | `$dagittyGraph()` | Inspect the derived graph. | None. | `dagitty` object. | `R/CausalGraph.R` |
+| `$caugiGraph()` | Build a native graph from the stored tables. | None. | Fresh `caugi` DAG. | `R/CausalGraph.R` |
 | `$constructs()` | Inspect construct names and OMOP fields. | None. | Data frame: `name`, `conceptId`, `domain`. | `R/CausalGraph.R` |
 | `$edges()` | Inspect edges and evidence. | None. | Data frame: `cause`, `effect`, `evidence`. | `R/CausalGraph.R` |
 | `$roles()` | Inspect assigned roles. | None. | Data frame: `node`, `role`. | `R/CausalGraph.R` |
@@ -125,16 +130,16 @@ All methods belong to `CausalGraph` and are defined in
 | `$metadata()` | Inspect study metadata. | None. | List including name, version, creation time, author and ORCID. | `R/CausalGraph.R` |
 | `$adjustmentSets()` | Inspect recorded choices. | None. | Named list keyed by `exposure__outcome`, with index and nodes. | `R/CausalGraph.R` |
 | `$nodeIds()` | Inspect local CausalJSON node IDs. | None. | Named character vector: node names to stable ID tokens. | `R/CausalGraph.R` |
-| `$addNodeImpl()` | Insert a construct and rebuild the `dagitty` graph. | Name, optional concept ID, domain. | Graph invisibly. | `R/CausalGraph.R` |
-| `$addEdgeImpl()` | Insert an edge and rebuild the graph. | Cause, effect, evidence. | Graph invisibly. | `R/CausalGraph.R` |
-| `$setRoleImpl()` | Insert a role and rebuild the graph. | Node and role. | Graph invisibly. | `R/CausalGraph.R` |
+| `$addNodeImpl()` | Insert a construct. | Name, optional concept ID, domain. | Graph invisibly. | `R/CausalGraph.R` |
+| `$addEdgeImpl()` | Insert an edge. | Cause, effect, evidence. | Graph invisibly. | `R/CausalGraph.R` |
+| `$setRoleImpl()` | Insert a role. | Node and role. | Graph invisibly. | `R/CausalGraph.R` |
 | `$bindPhenotypeImpl()` | Store an alternative binding. | Node, alias, binding-data list. | Graph invisibly. | `R/CausalGraph.R` |
 | `$setActiveBindingImpl()` | Change the active alias. | Node and alias. | Graph invisibly. | `R/CausalGraph.R` |
 | `$setAdjustmentSetImpl()` | Store a chosen set. | Pair key, index, node vector. | Graph invisibly. | `R/CausalGraph.R` |
 | `$setNodeIdsImpl()` | Restore a complete bundle node ID map after import. | Named character vector with one ID per construct. | Graph invisibly. | `R/CausalGraph.R` |
 | `$restoreMetadataImpl()` | Restore study metadata, including original creation time. | Named metadata list. | Graph invisibly. | `R/CausalGraph.R` |
 | `$clone()` | Copy an R6 object. | Optional `deep` flag. | New graph object. | Generated by R6 for `R/CausalGraph.R` |
-| `omop_adjustment_sets` / `print.omop_adjustment_sets()` | Represent and print candidate sets by pair. | Result from `getMinimalAdjustmentSet()`; print also accepts `...`. | Named list; print returns it invisibly. | `R/GetMinimalAdjustmentSet.R` |
+| `omop_adjustment_sets` / `print.omop_adjustment_sets()` | Represent and print strategy results by pair. | Result from `getAdjustmentSets()`; print also accepts `...`. | Named list; print returns it invisibly. | `R/GetAdjustmentSets.R` |
 
 ## Unexported functions and data
 
@@ -159,10 +164,21 @@ internal and may change without notice.
 | `.emptyPhenotypeResult()` | Construct an empty execution result. | Diagnostics list. | Zero-row data frame with diagnostics attribute. | `R/ExecuteDagPhenotypes.R` |
 | `.resolveOneBinding()` | Download one commit-pinned PhenotypeLibrary definition. | Binding-data list. | Resolved binding with JSON and hash. | `R/BindPhenotype.R` |
 | `.coerceConceptId()` | Validate an optional concept ID. | Scalar value. | Positive integer or `NA_integer_`. | `R/Utils.R` |
+| `.build_caugi_dag()` | Validate graph tables and construct a native DAG. | Construct and edge data frames. | Fresh `caugi` DAG or an error. | `R/Utils.R` |
+| `.prepare_adjustment_problem()` | Build the role-aware proper-backdoor problem. | DAG, roles and pair. | Allowed nodes, forbidden nodes and augmented graph. | `R/DagAdjustment.R` |
+| `.check_adjustment_candidate()` | Validate a role-aware candidate. | Problem and nodes. | `NULL` or a reason. | `R/DagAdjustment.R` |
+| `.get_pair_adjustment_sets()` | Calculate named candidates for a pair. | DAG, roles, pair and strategy names. | Named results with nodes and reason. | `R/DagAdjustment.R` |
+| `.selection_paths()` | Traverse at most 100 simple paths. | Edge table and pair. | Formatted path strings. | `R/CheckSelectionBias.R` |
+| `.dagitty_node_order()` | Sort names by Dagitty's UTF-16 traversal order. | Node names. | Ordered names. | `R/CheckSelectionBias.R` |
 | `.demographicsColumns` | Supply supported OMOP `PERSON` columns. | None; internal constant. | Character vector. | `R/BindPhenotype.R` |
 | `detectCycle()` | Detect a cycle introduced by a proposed edge. | Edge data frame, new cause and effect. | Cycle path vector or `NULL`. | `R/Utils.R` |
 | `rebuildDagitty()` | Rebuild the derived DAG from stored tables. | Constructs, edges and roles data frames. | `dagitty` object. | `R/Utils.R` |
-| `buildSugiyamaLayout()` | Calculate a left-to-right graph layout. | Graph. | `ggraph` layout data. | `R/PlotCausalGraph.R` |
+| `build_dot_layout()` / `build_dot_source()` | Lay out a graph and route splines with Graphviz `dot -Tjson`. | Node and edge data, label size and marker size. | Node boxes and routed Bézier edge geometry. | `R/PlotCausalGraph.R` |
+| `parse_dot_layout()` / `parse_edge_positions()` / `snap_tip_to_boundary()` | Parse and validate Graphviz node and edge geometry. | Parsed JSON, input nodes and edges. | Coordinates, spline segments and boundary arrow tips. | `R/PlotCausalGraph.R` |
+| `build_graph_grob()` / `makeContent.causal_graph_grob()` / `compute_graph_transform()` | Draw boxes, labels, splines and arrows using one scale-to-fit transform. | Layout, colours and sizes. | Grid grob. | `R/PlotCausalGraph.R` |
+| `dot_executable()` / `run_dot_process()` / `escape_dot_label()` | Run Graphviz safely and encode DOT labels. | Executable discovery, temporary files and labels. | Executable path, process status and quoted labels. | `R/PlotCausalGraph.R` |
+| `validate_node_colors()` / `validate_color()` / `validate_numeric_scalar()` / `parse_dot_numbers()` / `parse_dot_scalar()` / `contrast_text_color()` / `themed_plot()` | Validate plot inputs and geometry and provide shared rendering helpers. | Colours, sizes, Graphviz values or plot object. | Validated values, parsed numbers or formatted plot. | `R/PlotCausalGraph.R` |
+| `points_per_mm` | Convert ggplot millimetres to Graphviz and grid points. | None; internal constant. | Numeric conversion factor. | `R/PlotCausalGraph.R` |
 | `%||%` | Substitute a fallback for `NULL` or scalar `NA`. | Value and fallback. | Chosen value. | `R/ImportCausalGraph.R` |
 | `.makeNodeId()` | Derive a deterministic CausalJSON-safe node ID from a label. | Node name. | `n_` plus a truncated SHA-256 token. | `R/GraphBundleFormat.R` |
 | `.bundleNodeIdMap()` | Complete and persist a graph's node ID map. | Graph. | Named character vector. | `R/GraphBundleFormat.R` |
@@ -208,11 +224,12 @@ real phenotype are marked and are not executed during rendering.
 | Capability and entry points | Example |
 |---|---|
 | Construct, mutate, and inspect a graph: `emptyCausalGraph()`, `addNode()`, `addCausal()`, role setters | [Build a graph and inspect it](#build-a-graph-and-inspect-it) |
-| Find and record adjustment sets; inspect selected-node paths: `getMinimalAdjustmentSet()`, `setAdjustmentSet()`, `checkSelectionBias()` | [Candidate adjustment sets and selection checks](#candidate-adjustment-sets-and-selection-checks) |
+| Find and record adjustment sets; inspect selected-node paths: `getAdjustmentSets()`, `setAdjustmentSet()`, `checkSelectionBias()` | [Candidate adjustment sets and selection checks](#candidate-adjustment-sets-and-selection-checks) |
 | Register phenotype definitions, alternatives, and references: `bindPhenotype()`, `setActiveBinding()`, `resolvePhenotypes()` | [Attach and select phenotype definitions](#attach-and-select-phenotype-definitions) |
 | Validate and visualize a graph: `validateCausalGraph()`, `plotCausalGraph()` | [Validate and plot](#validate-and-plot) |
 | Import nodes and edges from files: `addNodesFromCsv()`, `addEdgesFromCsv()` | [Create a graph from CSV files](#create-a-graph-from-csv-files) |
 | Convert an existing `dagitty` DAG: `fromDagitty()` | [Import a dagitty graph](#import-a-dagitty-graph) |
+| Convert an existing `caugi` DAG: `fromCaugi()` | [Import a caugi graph](#import-a-caugi-graph) |
 | Export and restore a portable three-file graph bundle: `exportGraphBundle()`, `importGraphBundle()` | [Save and load a portable graph bundle](#save-and-load-a-portable-graph-bundle) |
 | Export and restore the legacy JSON-LD lockfile: `exportCausalGraph()`, `importCausalGraph()` | [Save and reload a legacy lockfile](#save-and-reload-a-legacy-lockfile) |
 | Generate selected phenotype cohorts in a configured CDM: `executeCausalGraphPhenotypes()` | [Generate cohorts in an OMOP CDM](#generate-cohorts-in-an-omop-cdm) (external infrastructure; not rendered) |
@@ -262,7 +279,7 @@ graph$edges()
 graph$roles()
 graph$metadata()
 graph$nodeIds()
-graph$dagittyGraph()
+graph$caugiGraph()
 ```
 
 `addCausal()` processes vectorized edges sequentially: if a later edge fails,
@@ -284,9 +301,16 @@ it does not itself record the adjustment set used for cohort execution.
 ## Candidate adjustment sets and selection checks
 
 ```{r}
-sets <- getMinimalAdjustmentSet(graph)
-print(sets)
-graph <- setAdjustmentSet(graph, exposure = "Treatment", outcome = "Outcome", index = 1L)
+sets <- CausalGraph::getAdjustmentSets(
+  causalGraph = graph
+)
+print(x = sets)
+graph <- CausalGraph::setAdjustmentSet(
+  causalGraph = graph,
+  exposure = "Treatment",
+  outcome = "Outcome",
+  type = "backdoor"
+)
 graph$adjustmentSets()
 selectionGraph <- graph$clone(deep = TRUE)
 selectionGraph <- setSelected(selectionGraph, node = "Selection")
@@ -296,13 +320,18 @@ checkSelectionBias(selectionGraph)
 Review the candidate sets for **each** exposure–outcome pair before recording
 a choice. The separate `selectionGraph` illustrates conditioning on selection
 without changing the original graph; re-evaluate its adjustment choices before
-using it for an analysis. A candidate containing no nodes is different from no
-candidate at all. The implementation accepts `index = 0L` as an empty recorded set without
+using it for an analysis. The `optimal`, `parents`, and `backdoor` strategies
+can return identical sets and are neither exhaustive nor all necessarily
+minimal. A `NULL` nodes value has a reason explaining unavailability, while an
+empty character vector is a valid empty set. Constrained backdoor calculations
+respect adjusted, unobserved, and selected roles; native optimal and parents
+candidates are validated but not modified to meet those constraints.
+The implementation accepts `index = 0L` as an empty recorded set without
 checking that an empty set is valid; use it only after independent verification.
-The adjustment-set functions catch `dagitty` errors and can report them as no
-available sets, so an empty result alone does not prove non-identifiability.
 Recompute and review choices after changing the graph or roles; stored choices
-are not automatically refreshed.
+are not automatically refreshed. Newly recorded strategies use fixed stored
+indices 1, 2 and 3 for optimal, parents and backdoor respectively. Imported
+indices are historical and do not reliably identify a strategy.
 
 `checkSelectionBias()` currently reports paths whose **text contains** the
 selected-node name. It does not establish that each reported path is a
@@ -429,20 +458,39 @@ csvGraph$edges()
 
 `fromDagitty()` converts a `dagitty` object or a DSL string into a
 `CausalGraph`. Conversion preserves directed edges and recognized roles,
-drops non-directed edges, and sets all concept IDs and domains to `NA`. There
+rejects non-directed edges and cycles, and sets all concept IDs and domains to `NA`. There
 is currently no exported setter to fill in OMOP fields on these existing nodes.
 Rebuild the graph with `addNode()` when validated OMOP anchors are required.
 
 ```{r}
-dagText <- "dag { X [exposure]; Y [outcome]; Z -> X; Z -> Y; X -> Y }"
-converted <- fromDagitty(dagittyGraph = dagText, name = "Imported DAG")
-converted$constructs()
-converted$roles()
+if (requireNamespace(package = "dagitty", quietly = TRUE)) {
+  dag_text <- "dag { X [exposure]; Y [outcome]; Z -> X; Z -> Y; X -> Y }"
+  converted <- CausalGraph::fromDagitty(
+    dagittyGraph = dag_text,
+    name = "Imported DAG"
+  )
+  converted$constructs()
+  converted$roles()
+}
 ```
 
 For strings pasted from dagitty.io, the converter removes supported position
 metadata and replaces `--` and `/` in quoted names with `-`. Check the
 resulting node names and edges before using the graph.
+
+## Import a caugi graph
+
+The native view preserves exact node names. Importing it creates a new graph
+without roles, OMOP mappings, bindings or recorded adjustment choices.
+
+```{r}
+native_graph <- graph$caugiGraph()
+native_copy <- fromCaugi(
+  caugiGraph = native_graph,
+  name = "Native copy"
+)
+native_copy$constructs()
+```
 
 ## Save and load a portable graph bundle
 
@@ -659,7 +707,9 @@ in place and may contain partial results.
 
 `allowIncomplete` remains a separate option for relaxing missing recorded
 adjustment sets and identifiability checks; it does not permit missing
-phenotypes. The executor checks exposure and outcome roles, adjustment-set and
+phenotypes. The executor checks whether some allowable backdoor set exists,
+not whether the recorded set is valid; phenotype selection uses the recorded
+nodes. It checks exposure and outcome roles, adjustment-set and
 identifiability conditions, and the execution-specific selection. It does not
 stop on the validation collider check. Because `validateCausalGraph()` keeps
 its active-binding interpretation, `validation$overall` can be `FALSE` when a
@@ -741,6 +791,11 @@ independent <- graph$clone(deep = TRUE)
 
 # What changed and why
 
+- **2026-12-14 — Native DAG engine:** Added fresh `caugi` graph views,
+  `fromCaugi()` and role-aware named adjustment strategies. Dagitty is an
+  optional compatibility interface rather than the inference engine. Legacy
+  lockfile edges are validated during import. See
+  [the caugi plan](TASKS/003-caugi-dag-engine.qmd).
 - **2026-12-14 — Configurable phenotype generation:** `executeCausalGraphPhenotypes()`
   now supports required or all-bound node scopes, global or node-specific
   all-alias selection, and explicit partial generation. Selected bindings are

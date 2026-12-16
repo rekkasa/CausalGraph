@@ -50,12 +50,14 @@ test_that("vectorized role assignment works", {
 })
 
 test_that("dagitty graph reflects exposure status after setExposure", {
+  testthat::skip_if_not_installed(pkg = "dagitty")
   dag <- makeTestCausalGraph()
   g   <- dag$dagittyGraph()
   expect_true("Exposure" %in% dagitty::exposures(g))
 })
 
 test_that("dagitty graph reflects outcome status after setOutcome", {
+  testthat::skip_if_not_installed(pkg = "dagitty")
   dag <- makeTestCausalGraph()
   g   <- dag$dagittyGraph()
   expect_true("Outcome" %in% dagitty::outcomes(g))

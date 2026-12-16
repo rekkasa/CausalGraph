@@ -19,7 +19,7 @@
 #' }
 #'
 #' OMOP-specific fields (`conceptId`, `domain`) are set to `NA` for every node.
-#' Non-directed edges (`<->`, `--`) are silently dropped.
+#' Non-directed edges, non-DAG graph types and cycles are rejected.
 #'
 #' @param dagittyGraph A `dagitty` graph object **or** a length-1 character
 #'   string containing a dagitty DSL definition (e.g. copy-pasted from
@@ -34,17 +34,11 @@
 #' @return A `CausalGraph` object.
 #'
 #' @examples
-#' g <- dagitty::dagitty("dag { X [exposure]; Y [outcome]; Z -> X; Z -> Y; X -> Y }")
-#' causalGraph <- fromDagitty(g, name = "My Study")
-#' causalGraph
-#'
-#' # Raw string pasted from dagitty.io also works:
-#' dagStr <- 'dag { bb="0,0,1,1"
-#'   X [exposure,pos="0.2,0.5"]
-#'   Y [outcome,pos="0.8,0.5"]
-#'   Z [pos="0.5,0.1"]
-#'   Z -> X; Z -> Y; X -> Y }'
-#' causalGraph <- fromDagitty(dagStr, name = "My Study")
+#' if (requireNamespace(package = "dagitty", quietly = TRUE)) {
+#'   dag_text <- "dag { X [exposure]; Y [outcome]; Z -> X; Z -> Y; X -> Y }"
+#'   graph <- fromDagitty(dagittyGraph = dag_text, name = "My Study")
+#'   print(x = graph)
+#' }
 #'
 #' @family construction
 #' @export
@@ -54,6 +48,9 @@ fromDagitty <- function(dagittyGraph,
                         description = NA_character_,
                         author      = NA_character_,
                         orcid       = NA_character_) {
+  if (!requireNamespace(package = "dagitty", quietly = TRUE)) {
+    stop("Install the 'dagitty' package to use fromDagitty().", call. = FALSE)
+  }
   # dagitty objects are character strings with a class (and node names as
   # names), so exclude them before treating the input as a raw DSL string.
   if (is.character(dagittyGraph) && !inherits(dagittyGraph, "dagitty") &&
@@ -67,6 +64,12 @@ fromDagitty <- function(dagittyGraph,
       "'dagittyGraph' must be a dagitty object or a dagitty DSL character string.",
       call. = FALSE
     )
+  }
+  edges_data <- dagitty::edges(x = dagittyGraph)
+  if (dagitty::graphType(x = dagittyGraph) != "dag" ||
+      any(edges_data$e != "->") ||
+      !dagitty::isAcyclic(x = dagittyGraph)) {
+    stop("'dagittyGraph' must be an acyclic directed DAG.", call. = FALSE)
   }
   if (!is.character(name) || length(name) != 1L || is.na(name) ||
       !nzchar(trimws(name))) {

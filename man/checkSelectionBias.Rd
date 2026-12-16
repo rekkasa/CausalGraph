@@ -15,8 +15,9 @@ A \code{data.frame} with columns \code{selected_node}, \code{exposure}, \code{ou
 exist.
 }
 \description{
-Identifies nodes with the \code{selected} role and, for each exposure-outcome pair,
-enumerates backdoor paths opened by conditioning on those nodes.
+Reports up to the first 100 simple paths per pair whose text contains a
+selected node name. This is a bounded diagnostic, not a definitive test of
+opened backdoor paths or selection bias.
 }
 \examples{
 causalGraph <- emptyCausalGraph("Example")

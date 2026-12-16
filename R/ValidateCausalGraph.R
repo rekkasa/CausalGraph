@@ -101,11 +101,11 @@ validateCausalGraph <- function(causalGraph) {
   adjustedNodes    <- roles$node[roles$role == "adjusted"]
   colliderWarnings <- character(0)
   if (length(adjustedNodes) > 0 && length(exposures) > 0 && length(outcomes) > 0) {
-    ancestorGraph <- tryCatch(dagitty::ancestorGraph(causalGraph$dagittyGraph()), error = function(causalGraphError) NULL)
-    if (!is.null(ancestorGraph)) {
-      for (nodeName in adjustedNodes) {
-        nodeParents <- dagitty::parents(causalGraph$dagittyGraph(), nodeName)
-        if (length(nodeParents) >= 2L) colliderWarnings <- c(colliderWarnings, nodeName)
+    edges_data <- causalGraph$edges()
+    for (node_name in adjustedNodes) {
+      node_parents <- unique(x = edges_data$cause[edges_data$effect == node_name])
+      if (length(x = node_parents) >= 2L) {
+        colliderWarnings <- c(colliderWarnings, node_name)
       }
     }
   }

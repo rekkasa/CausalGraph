@@ -3,7 +3,7 @@
 #' @description
 #' Adds one or more directed edges (`cause -> effect`) to the DAG. Before
 #' inserting each edge, performs a depth-first cycle check (implemented in
-#' package code, not delegated to `dagitty`).
+#' package code, before building the native `caugi` graph).
 #'
 #' Vectorisation rules:
 #' - Scalar `cause` + scalar `effect`: one edge.
