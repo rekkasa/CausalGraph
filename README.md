@@ -74,29 +74,19 @@ graph <- CausalGraph::emptyCausalGraph(
   name = "Illustrative treatment study",
   description = "An example causal study",
   author = "Study team"
-) |>
-  CausalGraph::addNode(
-    name = "Confounder"
-  ) |>
-  CausalGraph::addNode(
-    name = "TreatmentPredictor"
-  ) |>
-  CausalGraph::addNode(
-    name = "OutcomePredictor"
-  ) |>
-  CausalGraph::addNode(
-    name = "Mediator"
-  ) |>
-  CausalGraph::addNode(
-    name = "Treatment",
-    conceptId = 2L,
-    domain = "Drug"
-  ) |>
-  CausalGraph::addNode(
-    name = "Outcome",
-    conceptId = 3L,
-    domain = "Condition"
-  ) |>
+)
+graph <- CausalGraph::addNode(
+  causalGraph = graph,
+  name = c(
+    "Confounder",
+    "TreatmentPredictor",
+    "OutcomePredictor",
+    "Mediator",
+    "Treatment",
+    "Outcome"
+  )
+)
+graph <- graph |>
   CausalGraph::addCausal(
     cause = "Confounder",
     effect = c("Treatment", "Outcome")
