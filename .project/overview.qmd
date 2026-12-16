@@ -49,11 +49,14 @@ bundle format is separate from that lockfile.
 
 Start with `emptyCausalGraph()` or convert a native graph with `fromCaugi()`.
 `fromDagitty()` is an optional compatibility import. `addNode()` and
-`addCausal()` maintain the construct and edge
-tables in a `CausalGraph` R6 object. The `caugiGraph()` accessor builds a fresh
-native DAG from those tables; the legacy Dagitty view is also built on demand.
-Adjustment inference uses `caugi`. Nodes may have no OMOP concept ID, or one optional positive
-ID and a domain from the bundled list. CSV helpers validate batches before
+`addCausal()` maintain the construct and edge tables in a `CausalGraph` R6
+object. `addNode()` accepts one name or a vector of names with scalar or
+pairwise concept IDs and domains; it rejects dimensional names and strictly
+parses concept IDs across the whole batch before inserting nodes in input
+order. The `caugiGraph()` accessor builds a fresh native DAG from those tables;
+the legacy Dagitty view is also built on demand. Adjustment inference uses
+`caugi`. Nodes may have no OMOP concept ID, or one optional positive ID and a
+domain from the bundled list. CSV helpers validate batches before
 insertion. Assign exposure, outcome, and other roles; inspect the named
 adjustment strategies, then record the selected set for every
 exposure–outcome pair.
@@ -79,7 +82,9 @@ The tables below inventory package-defined objects, not dependency functions.
 Paths are relative to the package root. The R6 implementation is in
 `R/CausalGraph.R`; its methods are public on the object, while `*Impl`
 methods are implementation hooks that bypass checks performed by the exported
-functions.
+functions. Single-node `addNode()` calls use `$addNodeImpl()`, while multi-node
+calls use the prevalidated bulk hook `$addNodesImpl()`. Subclasses overriding
+the scalar hook must also override the bulk hook to customize batch insertion.
 
 ## Exported functions and class
 
@@ -89,7 +94,7 @@ functions.
 | `emptyCausalGraph()` | Create an empty study graph. | Name; optional version, description, author, ORCID. | New graph. | `R/EmptyCausalGraph.R` |
 | `fromDagitty()` | Convert a dagitty object or DSL string to a graph. | Dagitty object or string and study metadata. | Graph with directed edges and roles; OMOP fields are `NA`. | `R/FromDagitty.R` |
 | `fromCaugi()` | Convert a simple caugi DAG to a graph. | caugi DAG and study metadata. | Graph preserving nodes and directed edges, without roles or OMOP data. | `R/FromCaugi.R` |
-| `addNode()` | Add one named construct; the OMOP concept anchor is optional. | Graph, unique name, optional positive concept ID, optional domain. | Graph. | `R/AddNode.R` |
+| `addNode()` | Add one or more named constructs; each OMOP concept anchor is optional. | Graph, unique character name vector without dimensions, optional strict concept IDs, optional domains; metadata vectors are pairwise or broadcast from a scalar. | Graph. | `R/AddNode.R` |
 | `addNodesFromCsv()` | Add constructs from a CSV after pre-validation. | Graph and CSV path; required column `name`, optional `conceptId` and `domain`. | Graph. | `R/AddNodesFromCsv.R` |
 | `addCausal()` | Add directed edges, rejecting duplicates and cycles. | Graph, cause and effect names, optional evidence; vectors are pairwise or broadcast from a scalar. | Graph. | `R/AddCausal.R` |
 | `addEdgesFromCsv()` | Validate and add directed edges from a CSV. | Graph and CSV path; `cause`, `effect`, optional `evidence`. | Graph. | `R/AddEdgesFromCsv.R` |
@@ -130,7 +135,8 @@ All methods belong to `CausalGraph` and are defined in
 | `$metadata()` | Inspect study metadata. | None. | List including name, version, creation time, author and ORCID. | `R/CausalGraph.R` |
 | `$adjustmentSets()` | Inspect recorded choices. | None. | Named list keyed by `exposure__outcome`, with index and nodes. | `R/CausalGraph.R` |
 | `$nodeIds()` | Inspect local CausalJSON node IDs. | None. | Named character vector: node names to stable ID tokens. | `R/CausalGraph.R` |
-| `$addNodeImpl()` | Insert a construct. | Name, optional concept ID, domain. | Graph invisibly. | `R/CausalGraph.R` |
+| `$addNodeImpl()` | Insert one construct; used by single-node `addNode()` calls. | Name, optional concept ID, domain. | Graph invisibly. | `R/CausalGraph.R` |
+| `$addNodesImpl()` | Append a prevalidated batch once without rehashing; internal bulk hook used by multi-node `addNode()` calls and bypasses exported validation. | Data frame with `name`, `conceptId`, `domain` rows; named character vector of precomputed node IDs. | Graph invisibly. | `R/CausalGraph.R` |
 | `$addEdgeImpl()` | Insert an edge. | Cause, effect, evidence. | Graph invisibly. | `R/CausalGraph.R` |
 | `$setRoleImpl()` | Insert a role. | Node and role. | Graph invisibly. | `R/CausalGraph.R` |
 | `$bindPhenotypeImpl()` | Store an alternative binding. | Node, alias, binding-data list. | Graph invisibly. | `R/CausalGraph.R` |
@@ -140,6 +146,24 @@ All methods belong to `CausalGraph` and are defined in
 | `$restoreMetadataImpl()` | Restore study metadata, including original creation time. | Named metadata list. | Graph invisibly. | `R/CausalGraph.R` |
 | `$clone()` | Copy an R6 object. | Optional `deep` flag. | New graph object. | Generated by R6 for `R/CausalGraph.R` |
 | `omop_adjustment_sets` / `print.omop_adjustment_sets()` | Represent and print strategy results by pair. | Result from `getAdjustmentSets()`; print also accepts `...`. | Named list; print returns it invisibly. | `R/GetAdjustmentSets.R` |
+
+### R6 fields
+
+These are fields rather than callable methods. Private fields are only
+accessible inside the R6 implementation; accessors expose the corresponding
+state without making these field names part of the public interface.
+
+| Field | Visibility and purpose | Initial value | Source |
+|---|---|---|---|
+| `name` | Public study name, mirrored in metadata. | `NULL`, then the supplied study name. | `R/CausalGraph.R` |
+| `constructs_` | Private construct table. | Empty `name`, `conceptId`, `domain` data frame. | `R/CausalGraph.R` |
+| `edges_` | Private directed-edge and evidence table. | Empty `cause`, `effect`, `evidence` data frame. | `R/CausalGraph.R` |
+| `bindings_` | Private node binding alternatives and active aliases. | Empty list. | `R/CausalGraph.R` |
+| `metadata_` | Private study metadata. | List populated during initialization. | `R/CausalGraph.R` |
+| `roles_` | Private node-role assignments. | Empty `node`, `role` data frame. | `R/CausalGraph.R` |
+| `adjustmentSets_` | Private chosen adjustment sets. | Empty list. | `R/CausalGraph.R` |
+| `nodeIds_` | Private graph-local node-ID map. | Empty character vector. | `R/CausalGraph.R` |
+| `roleConflicts_` | Private incompatible role pairs. | Exposure/adjusted, outcome/adjusted and exposure/outcome pairs. | `R/CausalGraph.R` |
 
 ## Unexported functions and data
 
@@ -163,7 +187,8 @@ internal and may change without notice.
 | `.assert_generation_complete()` | Check generation statuses and reported cohort IDs when statuses are available. | Status result, expected IDs, results schema. | `TRUE` invisibly or an error warning about possible partial results. | `R/ExecuteDagPhenotypes.R` |
 | `.emptyPhenotypeResult()` | Construct an empty execution result. | Diagnostics list. | Zero-row data frame with diagnostics attribute. | `R/ExecuteDagPhenotypes.R` |
 | `.resolveOneBinding()` | Download one commit-pinned PhenotypeLibrary definition. | Binding-data list. | Resolved binding with JSON and hash. | `R/BindPhenotype.R` |
-| `.coerceConceptId()` | Validate an optional concept ID. | Scalar value. | Positive integer or `NA_integer_`. | `R/Utils.R` |
+| `.coerceConceptId()` | Validate an optional concept ID with the legacy scalar coercion rules. | Scalar value. | Positive integer or `NA_integer_`. | `R/Utils.R` |
+| `.normalizeAddNodeConceptIds()` | Broadcast and strictly parse concept IDs for `addNode()` only. | Concept ID vector and validated node names. | Unnamed integer vector of positive IDs or `NA_integer_`, or an error. | `R/AddNode.R` |
 | `.build_caugi_dag()` | Validate graph tables and construct a native DAG. | Construct and edge data frames. | Fresh `caugi` DAG or an error. | `R/Utils.R` |
 | `.prepare_adjustment_problem()` | Build the role-aware proper-backdoor problem. | DAG, roles and pair. | Allowed nodes, forbidden nodes and augmented graph. | `R/DagAdjustment.R` |
 | `.check_adjustment_candidate()` | Validate a role-aware candidate. | Problem and nodes. | `NULL` or a reason. | `R/DagAdjustment.R` |
@@ -200,18 +225,51 @@ internal and may change without notice.
 | `.bindingDataFromBundle()` | Reconstruct a stored binding alternative from a bundle record. | Phenotype alternative record. | Package binding-data list. | `R/ImportGraphBundle.R` |
 | `omop_domains` | Supply accepted domain names. | None; internal constant. | Character vector. | `R/Omop-domains.R` |
 
-The bundle constants `.causalJsonSchemaUrl`, `.bundlePhenotypesFile`,
-`.bundlePackageStateFile`, `.bundleCausalFileSuffix` and
-`.bundleFormatVersion` are internal scalars in `R/GraphBundleFormat.R`.
-Individual cross-check helpers (`.checkCausalSupportedFields()`,
-`.checkCausalNodes()`, `.checkPackageNodes()`, `.checkCausalEdges()`,
-`.checkPackageRoles()`, `.checkCausalRoleAgreement()`,
-`.checkPhenotypeBindings()`, `.checkPhenotypeAlternative()`,
-`.checkEmbeddedBindingJson()`, `.checkPackageAdjustmentSets()`,
-`.checkBundleStudyMetadata()`) are package-level functions in the same file.
+### Bundle constants and cross-checks
 
-Local helper functions inside other functions are implementation details and
-are not separately callable package objects.
+These are internal objects in `R/GraphBundleFormat.R`. Cross-checks collect
+errors for the bundle consistency validator rather than establishing clinical
+or causal validity.
+
+| Symbol | Kind and purpose | Inputs and output |
+|---|---|---|
+| `.causalJsonSchemaUrl` | Internal constant: pinned CausalJSON schema. | No inputs; URL string. |
+| `.bundlePhenotypesFile` | Internal constant: phenotype companion filename. | No inputs; filename string. |
+| `.bundlePackageStateFile` | Internal constant: package-state companion filename. | No inputs; filename string. |
+| `.bundleCausalFileSuffix` | Internal constant: graph filename suffix. | No inputs; suffix string. |
+| `.bundleFormatVersion` | Internal constant: companion format version. | No inputs; integer. |
+| `.checkCausalSupportedFields()` | Internal function: reject unsupported graph content. | CausalJSON document; errors. |
+| `.checkCausalNodes()` | Internal function: check graph node IDs and labels. | CausalJSON document; node mappings and errors. |
+| `.checkPackageNodes()` | Internal function: compare package-state nodes to graph nodes. | Package state and graph node mappings; node mapping and errors. |
+| `.checkCausalEdges()` | Internal function: check directed edges and acyclicity. | CausalJSON document and node map; errors. |
+| `.checkPackageRoles()` | Internal function: check package role references and conflicts. | Package state and node map; role mapping and errors. |
+| `.checkCausalRoleAgreement()` | Internal function: compare graph and package roles. | CausalJSON document, role map and node map; errors. |
+| `.checkPhenotypeBindings()` | Internal function: check phenotype node references and alternatives. | Phenotypes document and graph node mappings; errors. |
+| `.checkPhenotypeAlternative()` | Internal function: check one binding alternative. | Alternative and node label; errors. |
+| `.checkEmbeddedBindingJson()` | Internal function: verify embedded phenotype JSON and hash. | Alternative and node label; errors. |
+| `.checkPackageAdjustmentSets()` | Internal function: check recorded sets and their references. | Package state, node map and role map; errors. |
+| `.checkBundleStudyMetadata()` | Internal function: compare study metadata across documents. | CausalJSON and package-state documents; errors. |
+
+### Named local helpers
+
+These functions are created within their enclosing functions and are not
+separately callable package objects. The source paths are package-root-relative.
+
+| Enclosing function and helper | Purpose | Inputs and result | Defined in |
+|---|---|---|---|
+| `rebuildDagitty()::quoteName()` | Quote node labels for Dagitty. | Node name; quoted string. | `R/Utils.R` |
+| `importCausalGraph()::.versionMajor()` | Extract a major version for compatibility checks. | Version; integer major version. | `R/ImportCausalGraph.R` |
+| `.selection_paths()::quote_node()` | Format a node label in a path. | Node name; formatted string. | `R/CheckSelectionBias.R` |
+| `.selection_paths()::visit()` | Recursively enumerate simple paths, subject to the traversal limit. | Node, visited nodes and path text; updates path collection. | `R/CheckSelectionBias.R` |
+| `.validate_execution_arguments()::assertFlag()` | Validate an execution flag. | Value and argument name; error on invalid input. | `R/ExecuteDagPhenotypes.R` |
+| `.jsonSchemaErrors()::addError()` | Collect a schema validation error. | Message; appends an error to the enclosing collection. | `R/GraphBundleFormat.R` |
+| `.checkCausalSupportedFields()::addError()` | Collect an unsupported-field error. | Message; appends an error to the enclosing collection. | `R/GraphBundleFormat.R` |
+| `.checkPhenotypeAlternative()::addError()` | Collect a phenotype alternative error. | Message; appends an error to the enclosing collection. | `R/GraphBundleFormat.R` |
+| `makeContent.causal_graph_grob()::x_to_npc()` | Convert a horizontal coordinate to panel units. | Coordinate; numeric normalized coordinate. | `R/PlotCausalGraph.R` |
+| `makeContent.causal_graph_grob()::y_to_npc()` | Convert a vertical coordinate to panel units. | Coordinate; numeric normalized coordinate. | `R/PlotCausalGraph.R` |
+| `makeContent.causal_graph_grob()::width_to_npc()` | Convert a width to panel units. | Width; numeric normalized width. | `R/PlotCausalGraph.R` |
+| `makeContent.causal_graph_grob()::height_to_npc()` | Convert a height to panel units. | Height; numeric normalized height. | `R/PlotCausalGraph.R` |
+| `plotCausalGraph()::has_binding()` | Identify an active non-demographic binding for styling. | Node name; logical. | `R/PlotCausalGraph.R` |
 
 # Examples
 
@@ -224,6 +282,7 @@ real phenotype are marked and are not executed during rendering.
 | Capability and entry points | Example |
 |---|---|
 | Construct, mutate, and inspect a graph: `emptyCausalGraph()`, `addNode()`, `addCausal()`, role setters | [Build a graph and inspect it](#build-a-graph-and-inspect-it) |
+| Add several nodes with aligned or broadcast OMOP metadata: `addNode()` | [Add several nodes in one call](#add-several-nodes-in-one-call) |
 | Find and record adjustment sets; inspect selected-node paths: `getAdjustmentSets()`, `setAdjustmentSet()`, `checkSelectionBias()` | [Candidate adjustment sets and selection checks](#candidate-adjustment-sets-and-selection-checks) |
 | Register phenotype definitions, alternatives, and references: `bindPhenotype()`, `setActiveBinding()`, `resolvePhenotypes()` | [Attach and select phenotype definitions](#attach-and-select-phenotype-definitions) |
 | Validate and visualize a graph: `validateCausalGraph()`, `plotCausalGraph()` | [Validate and plot](#validate-and-plot) |
@@ -282,6 +341,33 @@ graph$nodeIds()
 graph$caugiGraph()
 ```
 
+`addNode()` applies the same all-or-nothing rule to a vector of names: it
+validates names, metadata, and deterministic graph-local node IDs before
+inserting rows in input order. Ordinary validation failures and node-ID
+collisions therefore leave the graph unchanged. This is not a transaction
+against unexpected runtime failures or overridden R6 methods. Names must be a
+character vector without dimensions; element-specific name errors report the
+offending input position.
+Names are retained exactly, including surrounding whitespace, and must be
+unique both within the call and in the existing graph. `conceptId` and
+`domain` must each have length one or match `name`; scalar values are broadcast
+and partial recycling is not performed. A `NULL` or zero-length `conceptId`
+means unspecified, while `domain` accepts character values or an all-`NA`
+logical vector.
+
+Concept ID handling in `addNode()` is strict and intentionally differs from
+the looser scalar coercion that earlier calls used. Plain integer, double,
+character, or logical vectors without dimensions are accepted, and nonmissing
+values must be positive whole numbers no greater than
+`.Machine$integer.max`. Accepted character strings use a decimal numeric
+spelling such as `"10"`, `"10.0"`, or `"1e1"`; surrounding whitespace is
+trimmed only for parsing. Factors (convert labels deliberately rather than
+relying on coercion), classed vectors such as dates, nonmissing logical values,
+fractional or non-finite numbers, `NaN`, blanks, and malformed or literal
+strings such as `"NA"`, `"NaN"`, or `"Inf"` are rejected. This compatibility
+change affects `addNode()` calls only: CSV node import and legacy import APIs
+keep their existing coercion behavior.
+
 `addCausal()` processes vectorized edges sequentially: if a later edge fails,
 earlier ones may already have been added. CSV edge import validates the
 complete batch before insertion. Node CSV import also pre-validates, but its
@@ -290,13 +376,39 @@ those names are unique before import.
 
 `conceptId` is optional in `addNode()` and in the node CSV. The `Latent` node
 above demonstrates an unanchored construct; its concept ID is `NA`. A supplied
-concept ID must still be positive, and a supplied domain must be on the bundled
-list. An ID is a recorded anchor, not evidence that the identifier is correct
-or that it exists in a particular CDM.
+concept ID must still be a positive integer, and a supplied domain must be on
+the bundled list. Concept ID existence, standard status and concept ID-domain
+correspondence are not checked against Athena or another external
+vocabulary. An ID is a recorded anchor, not evidence that the identifier is
+correct or that it exists in a particular CDM.
 
 Exposure and outcome cannot be assigned to the same node, and neither can be
 combined with the adjusted role. Assigning `setAdjusted()` marks a graph role;
 it does not itself record the adjustment set used for cohort execution.
+
+### Add several nodes in one call
+
+Pairwise metadata values align with the corresponding names; a scalar value
+is broadcast to every node in that call.
+
+```{r}
+multi_graph <- CausalGraph::emptyCausalGraph(
+  name = "Batch example"
+)
+multi_graph <- CausalGraph::addNode(
+  causalGraph = multi_graph,
+  name = c("Node 1", "Node 2"),
+  conceptId = c(101L, 102L),
+  domain = c("Condition", "Drug")
+)
+multi_graph <- CausalGraph::addNode(
+  causalGraph = multi_graph,
+  name = c("Exposed", "Comparison"),
+  conceptId = 201L,
+  domain = "Drug"
+)
+multi_graph$constructs()
+```
 
 ## Candidate adjustment sets and selection checks
 
@@ -422,9 +534,11 @@ Validation checks for an exposure and outcome, a recorded set for every pair,
 non-demographic active bindings for required nodes, and potential adjusted
 colliders. It does not validate the clinical content of cohort JSON. Here the
 demographic-only confounder makes the binding check fail; this is intentional.
-The graph uses a left-to-right Sugiyama layout. For more than ten nodes, it
-switches to repelled labels and uses bold text for active non-demographic
-bindings. Plot sizing and role colours can be customized.
+Graphviz `dot` computes a left-to-right hierarchical layout and routes edges
+between label-sized boxes; active non-demographic bindings use bold text. The
+same rendering path is used for graphs of every size. Plot sizing and role
+colours can be customized, and large graphs may need a larger output device.
+Plotting requires Graphviz `dot` with JSON output support on `PATH`.
 
 ## Create a graph from CSV files
 
@@ -563,6 +677,20 @@ user interface.
 
 ## Design decisions
 
+- **Validate node batches before inserting.** `addNode()` accepts scalar or
+  pairwise OMOP metadata and broadcasts scalar metadata, but rejects invalid
+  names, ambiguous or out-of-range concept IDs, invalid domains, or
+  deterministic node-ID collisions before mutating the graph. Multi-node calls
+  append prevalidated rows and IDs once through `$addNodesImpl()`, while
+  single-node calls keep the `$addNodeImpl()` hook. This prevents ordinary
+  validation failures from leaving partial node additions and avoids repeated
+  per-node table growth and ID searches.
+- **Use one Graphviz rendering path for every graph size.** Layout uses measured
+  labels and routed edges; the complete drawing scales together to fit the
+  panel. This favors legible boxes and consistent edge geometry over the former
+  large-graph repelled-label mode, but requires `dot` and may require a larger
+  output device for dense graphs. See
+  [the readable plot plan](TASKS/004-readable-causal-graph-plots.qmd).
 - **Keep portable bundles separate from JSON-LD lockfiles.** Existing
   `exportCausalGraph()` and `importCausalGraph()` remain available;
   bundles add a three-file format without silently changing that contract. The
@@ -791,6 +919,25 @@ independent <- graph$clone(deep = TRUE)
 
 # What changed and why
 
+- **2026-12-16 — Stricter node IDs and bulk insertion:** Following review of
+  batch node addition, `addNode()` now rejects ambiguous concept-ID coercions
+  (factors, nonmissing logicals, fractional or non-finite numbers, and out-of-
+  range or malformed values), rejects dimensional names, reports input
+  positions for name errors, and validates batches through
+  `.normalizeAddNodeConceptIds()`. Multi-node calls insert once through
+  `$addNodesImpl()` while scalar calls retain `$addNodeImpl()`; CSV and import
+  coercion behavior is unchanged. See
+  [the vectorized node addition review plan](TASKS/005-vectorized-node-addition-code-review.qmd).
+- **2026-12-16 — Batch node addition:** `addNode()` now accepts a vector of
+  names with scalar or paired concept IDs and domains, validates the complete
+  batch before insertion, and retains the existing scalar API. See
+  [the vectorized node addition plan](TASKS/005-vectorized-node-addition.qmd).
+- **2026-12-15 — Readable causal graph plots:** Graphviz `dot` now lays out
+  label-sized boxes and routes edges for all graph sizes, replacing the
+  large-graph repelled-label path. The whole drawing scales together; Graphviz
+  with JSON support is required. See
+  [the readable plot plan](TASKS/004-readable-causal-graph-plots.qmd) and
+  commit `d4ea3cc`.
 - **2026-12-14 — Native DAG engine:** Added fresh `caugi` graph views,
   `fromCaugi()` and role-aware named adjustment strategies. Dagitty is an
   optional compatibility interface rather than the inference engine. Legacy

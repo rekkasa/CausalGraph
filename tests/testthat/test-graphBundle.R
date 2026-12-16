@@ -945,3 +945,56 @@ test_that("import validates adjustment sets and package version", {
     "review package-state compatibility"
   )
 })
+
+test_that("batch-created graphs round-trip through portable bundles", {
+  graph <- emptyCausalGraph(
+    name        = "Batch bundle study",
+    description = "Batch insertion round trip",
+    author      = "Study team"
+  )
+  graph <- addNode(
+    graph,
+    name      = "Existing",
+    conceptId = 1L,
+    domain    = "Condition"
+  )
+  graph <- addNode(
+    graph,
+    name      = c("BatchOne", "BatchTwo", "BatchThree"),
+    conceptId = c(2L, NA_integer_, 4L),
+    domain    = c("Drug", NA_character_, "Observation")
+  )
+  graph <- addCausal(
+    graph,
+    cause  = "Existing",
+    effect = "BatchOne"
+  )
+
+  bundle <- make_bundle_fixture(graph, slug = "batch-bundle")
+  restored <- importGraphBundle(bundle)
+
+  expect_identical(
+    restored$constructs(),
+    graph$constructs()
+  )
+  expect_identical(
+    restored$nodeIds(),
+    graph$nodeIds()
+  )
+  expect_identical(
+    restored$edges(),
+    graph$edges()
+  )
+  expect_identical(
+    restored$constructs()$name,
+    c("Existing", "BatchOne", "BatchTwo", "BatchThree")
+  )
+  expect_identical(
+    restored$constructs()$conceptId,
+    c(1L, 2L, NA_integer_, 4L)
+  )
+  expect_identical(
+    restored$constructs()$domain,
+    c("Condition", "Drug", NA_character_, "Observation")
+  )
+})

@@ -1,0 +1,6 @@
+aim: |
+  Allow to programmatically add multiple nodes to a causal graph.
+
+result: >
+  CausalGraph::addNode(name = c("Node 1", "Node 2"))
+

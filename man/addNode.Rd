@@ -2,40 +2,81 @@
 % Please edit documentation in R/AddNode.R
 \name{addNode}
 \alias{addNode}
-\title{Add a construct node to a CausalGraph}
+\title{Add construct nodes to a CausalGraph}
 \usage{
 addNode(causalGraph, name, conceptId = NA_integer_, domain = NA_character_)
 }
 \arguments{
 \item{causalGraph}{A \code{CausalGraph} object.}
 
-\item{name}{Node name (character scalar, must be unique within the DAG).}
+\item{name}{Non-empty character vector of node names (unique within the DAG),
+without dimensions. Names retain exact whitespace.}
 
-\item{conceptId}{Optional OMOP Standard Concept ID (positive integer or
-coercible). Defaults to \code{NA_integer_}.}
+\item{conceptId}{Optional OMOP Standard Concept IDs. May be a scalar or a
+vector the same length as \code{name}; \code{NULL} or a zero-length value is treated
+as a scalar \code{NA_integer_} (including an empty list). Plain integer, double,
+character, or logical vectors without dimensions are accepted; factors,
+other classed vectors, matrices, arrays, and nonempty lists are rejected.
+Nonmissing numbers must be positive whole numbers no greater than
+\code{.Machine$integer.max}; accepted character values use a decimal numeric
+spelling such as \code{"10"}, \code{"10.0"}, or \code{"1e1"}, with surrounding whitespace
+trimmed only for parsing. Logical values must all be \code{NA}; \code{NaN},
+infinities, blanks, and strings such as \code{"NA"} or \code{"Inf"} are rejected.
+Defaults to \code{NA_integer_}.}
 
-\item{domain}{OMOP domain string or \code{NA}. Must be a member of the internal
-\code{omop_domains} vector if supplied.}
+\item{domain}{Optional OMOP domain names. May be a character scalar or a
+vector the same length as \code{name}, or an all-\code{NA} logical vector without
+dimensions. Must be a member of the internal \code{omop_domains} vector if
+supplied. Defaults to \code{NA_character_}.}
 }
 \value{
 \code{causalGraph}, invisibly.
 }
 \description{
-Adds a single construct node. An OMOP Standard Concept ID is optional: pass
-a positive integer to anchor the construct, or omit \code{conceptId} (or pass
-\code{NA}) when the construct has no verified concept yet. The \code{domain} is
-validated against the bundled \code{omop_domains} internal vector; pass \code{NA} to
-leave it unspecified.
+Adds one or more construct nodes in input order. \code{name} is a non-empty
+character vector without dimensions. An OMOP Standard Concept ID is
+optional for each node: use a positive integer to anchor a construct, or
+omit \code{conceptId} (or pass \code{NA}) when the construct has no verified concept
+yet. The \code{domain} is validated against the bundled \code{omop_domains} internal
+vector; pass \code{NA} to leave it unspecified.
+
+\code{conceptId} and \code{domain} may each be a scalar broadcast to every node or
+vectors with the same length as \code{name}; partial recycling is not performed.
+The complete batch is validated before any node is inserted, so ordinary
+validation failures and deterministic node-ID collisions leave the graph
+unchanged. Node names are retained exactly and must be unique both within
+the call and within the existing graph.
+
+Concept IDs passed to \code{addNode()} are checked strictly: nonmissing values
+must be positive whole numbers no greater than \code{.Machine$integer.max}, and
+character IDs must use a decimal numeric spelling. Factors, classed vectors,
+nonmissing logical values, fractional or non-finite numbers, \code{NaN}, and
+malformed strings are rejected rather than silently coerced. This is a
+deliberate compatibility change from the looser scalar coercion previously
+used here; CSV import and legacy import APIs keep their existing behavior.
+Factor labels are never interpreted as IDs and classed vectors are not
+implicitly coerced; convert them deliberately before calling \code{addNode()}.
+Concept ID existence, standard status, and concept ID-domain correspondence
+are not checked against Athena or another external vocabulary.
 }
 \examples{
 causalGraph <- emptyCausalGraph("Example")
 causalGraph <- addNode(
-  causalGraph,
-  "Hypertension",
+  causalGraph = causalGraph,
+  name = "Hypertension",
   conceptId = 320128L,
   domain = "Condition"
 )
-causalGraph <- addNode(causalGraph, "Unanchored")
+causalGraph <- addNode(
+  causalGraph = causalGraph,
+  name = c("Node 1", "Node 2")
+)
+causalGraph <- addNode(
+  causalGraph = causalGraph,
+  name = c("Diabetes", "Unanchored"),
+  conceptId = c(201826L, NA_integer_),
+  domain = c("Condition", NA_character_)
+)
 
 }
 \seealso{

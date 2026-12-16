@@ -1,0 +1,353 @@
+# Code Implementation Plan
+
+## Overview
+
+Address the review of vectorized `addNode()`: prevent ambiguous concept-ID
+coercions, enforce vector-shaped node names, improve diagnostics, eliminate
+avoidable quadratic batch work, and clarify vocabulary validation in the
+public documentation. Keep the existing exported R function and mutable R6
+graph; validate and normalize inputs in `addNode()`, then use a prevalidated
+bulk insertion hook for multi-node calls. Implementation uses base R, the
+existing R6 class and hashing helper, testthat, and roxygen2; no new package
+dependencies are required.
+
+The review and `.project/TASKS/005-vectorized-node-addition.qmd` are the
+requirements sources. `.project/OBJECTIVES.md`, `.project/ARCHITECTURE.md`,
+and `.project/STYLE_GUIDE.md` are absent. The existing changes implementing
+task 005 are the baseline, not changes to discard or recreate.
+
+## Assumptions
+
+- **Intentional input compatibility change:** `addNode()` must reject factor
+  IDs, nonmissing logical IDs, fractional values, non-finite numbers, and
+  out-of-range integers instead of silently turning them into different IDs
+  or missing values. This applies to scalar and vector calls. Preserve the
+  usual positive integer, whole-number double, numeric-string, and missing-ID
+  use cases. Explicitly document this change. Do not silently interpret factor
+  labels as IDs; tell callers to convert them deliberately.
+- Keep `.coerceConceptId()` and the CSV and import APIs unchanged: they have
+  other callers and changing their contracts is not necessary to fix
+  `addNode()`. Consequently, stricter `addNode()` behavior must not be
+  described as package-wide validation.
+- `addNode()` with a single name continues to call `addNodeImpl()`, preserving
+  the existing scalar implementation hook. Multi-node calls use the new
+  `addNodesImpl()` hook and no longer call `addNodeImpl()` once per node.
+  Hooks are public R6 methods but are documented as low-level implementation
+  details; subclasses overriding the scalar hook must override the bulk hook
+  too if they need custom behavior for batch calls.
+- The bulk hook receives fully validated input and precomputed IDs. It builds
+  both replacement objects before assigning graph fields, but does not promise
+  a transaction against memory exhaustion, an overridden method, or other
+  unexpected runtime failures. Preserve the existing all-or-nothing guarantee
+  for ordinary input validation and deterministic ID collisions.
+- Optimize the avoidable repeated ID searches and repeated per-node table
+  growth without promising a fixed runtime. Use a manual benchmark for
+  evidence, not a timing-sensitive automated test.
+- Fix the review's error-position and help-page issues in this task. The
+  existing CSV duplicate-name limitation is a separate follow-up; retain its
+  overview caveat and do not modify CSV behavior here.
+
+## Language and Stack
+
+- **Language**: R 4.2 or later.
+- **Key packages**: existing `R6`, `openssl`, `caugi`, `testthat`, and
+  `roxygen2`; `quarto` for rendering the package overview.
+- **Style conventions**: retain public camelCase API and existing R6/data
+  frame design. Follow the applicable R-style skill for touched R code and
+  executable Quarto chunks, without adding dependencies solely for styling.
+  Use the package's `stop(..., call. = FALSE)` error convention.
+
+## File Layout
+
+```text
+project-root/
+├── R/
+│   ├── AddNode.R                              (modify)
+│   └── CausalGraph.R                          (modify)
+├── tests/
+│   └── testthat/
+│       ├── test-addNode.R                     (modify)
+│       └── test-graphBundle.R                 (modify)
+├── man/
+│   ├── addNode.Rd                             (modify; generated)
+│   └── CausalGraph.Rd                         (modify; generated)
+└── .project/
+    ├── overview.qmd                           (modify)
+    └── TASKS/
+        └── 005-vectorized-node-addition-code-review.qmd (new; this plan)
+```
+
+Do not modify `DESCRIPTION`, `NAMESPACE`, `.coerceConceptId()`, existing CSV
+helpers, importers, or the prior task plan unless an independently discovered
+issue requires a separate decision. Generated documentation may update
+`NAMESPACE` only if investigation establishes a real need; none is expected.
+
+## Module Specs
+
+### `R/AddNode.R` — Modify
+
+**Responsibility**: Validate, normalize, and insert a scalar node or an ordered
+batch, with no mutation on ordinary validation failures.
+
+#### `addNode(causalGraph, name, conceptId = NA_integer_, domain = NA_character_)`
+
+- **Purpose**: Add one or more constructs with optional validated OMOP anchors.
+- **Args**:
+  - `causalGraph` (`CausalGraph` R6 instance): Graph to mutate.
+  - `name` (`character` vector, no `dim` attribute, length `n >= 1`): Exact,
+    nonmissing, nonblank names, unique within the call and absent from the
+    existing graph. Preserve whitespace in valid names. Names may have a
+    `names` attribute, but it does not affect graph node labels.
+  - `conceptId` (`integer`, `double`, or `character` vector without a `dim`
+    attribute; all-`NA` logical vector; `NULL`; or any zero-length value):
+    Length one or `n` after normalization. `NULL` and zero-length values retain
+    the existing behavior of becoming a scalar `NA_integer_`, including an
+    empty list. Missing entries are allowed. Nonmissing IDs must meet the
+    precise rules for `.normalizeAddNodeConceptIds()` below.
+  - `domain` (`character` vector or all-`NA` logical vector, no dimensions):
+    Length one or `n`; nonmissing values must be in `omop_domains`. Preserve
+    the existing domain contract, including rejecting `NULL`, empty vectors,
+    factors, and mixed/nonmissing logical values.
+- **Returns**: The same `CausalGraph` instance, invisibly. Existing rows and ID
+  mappings remain first; new ones follow input order. Construct columns remain
+  `name` character, `conceptId` integer, and `domain` character.
+- **Errors**: Reject invalid graph, names, duplicates, metadata, or ID
+  collisions before mutation. For a missing or blank name, include the
+  one-based position; for an already-existing name include its value and
+  position while retaining the fragment `already exists`. Keep existing
+  validation priority: name validity, batch duplicates, existing names,
+  metadata validation, then ID preflight. Existing useful fragments including
+  `CausalGraph`, `positive integer`, `valid OMOP domain`, and
+  `Could not assign a unique bundle node ID` remain matchable.
+- **Pseudocode**:
+  1. Validate graph and required `name`. Reject a dimensional name even if it
+     is character; reject other non-character or zero-length inputs. Find the
+     first `NA` or blank name and report its input position, with `NA` checked
+     before blank names as today.
+  2. Retain the existing exact-name duplicate checks and their priority. Add
+     the input position to the first existing-name error. Do not trim stored
+     names.
+  3. Normalize and validate `conceptId` with
+     `.normalizeAddNodeConceptIds()` below. Preserve the existing domain
+     length, broadcasting, type, and membership checks. Complete all metadata
+     checks before computing IDs or mutating the graph.
+  4. Compute `.makeNodeId()` exactly once for each incoming name. Find the
+     first incoming position whose ID occurs in existing ID values or occurs
+     earlier in the incoming IDs. Use vectorized membership and
+     `duplicated()`, then select the lowest failing input position; do not
+     build a growing prefix on each iteration. Report the corresponding name
+     with the existing collision wording. Do not change the stored ID map.
+  5. For `n == 1`, call the existing `addNodeImpl()` with the normalized
+     scalar values. For `n > 1`, construct a plain data frame with exactly
+     `name`, `conceptId`, and `domain` columns and a character vector of the
+     precomputed IDs named by the exact node labels. Remove input `names`
+     attributes before constructing rows so they cannot become row names.
+     Call `addNodesImpl(constructs, nodeIds)` once.
+  6. Return the original graph invisibly.
+
+#### `.normalizeAddNodeConceptIds(conceptId, nodeNames)` — Internal
+
+- **Purpose**: Broadcast and safely normalize IDs for this public API only.
+- **Args**:
+  - `conceptId`: Accepted input types and empty handling as specified for
+    `addNode()` above.
+  - `nodeNames` (`character` vector, length `n >= 1`): Already validated node
+    names, used for length checks and element-specific diagnostics.
+- **Returns**: Unnamed `integer` vector of length `n`, containing positive
+  IDs or `NA_integer_`.
+- **Errors**: Type or length errors identify `conceptId`; invalid elements
+  identify their one-based position, node name, and the requirement for a
+  positive integer or `NA`. Factor errors explicitly mention `factor` and
+  deliberate conversion. Use `call. = FALSE`.
+- **Pseudocode**:
+  1. Preserve the pre-existing `NULL`/zero-length normalization before type
+     checks. Reject nonempty lists, arrays/matrices, factors (including
+     ordered factors), and classed vectors such as dates and integer64;
+     classed values require explicit caller conversion. Accept only plain
+     integer, double, character, and logical vectors.
+  2. Require length one or `n` and broadcast scalar values. An all-missing
+     logical vector becomes integer missing values. Reject any logical vector
+     with a nonmissing element, identifying its first nonmissing position.
+  3. Process each element after broadcasting. Accept typed `NA` as missing;
+     explicitly reject numeric `NaN` rather than treating it as missing.
+     For character values, trim surrounding whitespace for parsing only and
+     require a decimal numeric spelling matching
+     `^[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?$`.
+     Reject blank strings, the literal strings `NA`, `NaN` and `Inf`, hex,
+     and unparseable values. Parse accepted strings as doubles.
+  4. Require the numeric value to be finite, greater than zero, no greater
+     than `.Machine$integer.max`, and exactly equal to its truncation. Convert
+     it to integer only after these checks. Thus `"10"`, `"10.0"`, `"1e1"`,
+     `10L`, and `10` are accepted; `1.9`, `TRUE`, and `Inf` are not.
+  5. Return normalized IDs in input order without names. Stop at the first
+     invalid element and include its aligned name and position.
+
+**Documentation**: Update the roxygen description, argument types, and
+examples to state the strict ID rules, the deliberate compatibility change,
+and that neither ID existence/standard status nor ID-domain correspondence is
+checked against Athena or another external vocabulary. Keep the scalar and
+batch examples and `@family construction`. Do not claim clinical validity.
+
+**Dependencies**: Existing graph methods, `.makeNodeId()`, and `omop_domains`.
+The shared `.coerceConceptId()` remains unchanged.
+
+### `R/CausalGraph.R` — Modify
+
+**Responsibility**: Add a low-level prevalidated bulk node insertion hook.
+
+#### `$addNodesImpl(constructs, nodeIds)` — Public R6 implementation hook
+
+- **Purpose**: Append a prevalidated batch without per-row table growth or
+  rehashing.
+- **Args**:
+  - `constructs` (`data.frame`): One or more new rows, with exactly
+    `name` (character), `conceptId` (integer), and `domain` (character),
+    already validated and ordered by the caller.
+  - `nodeIds` (named `character` vector): One precomputed ID per row; names
+    are the corresponding exact construct names in the same order. IDs have
+    already been checked for collisions.
+- **Returns**: `self`, invisibly.
+- **Errors**: No additional user-facing validation is required; like the
+  existing `*Impl` hooks, callers are responsible for its preconditions.
+  Standard allocation errors may propagate.
+- **Pseudocode**:
+  1. Build a replacement construct data frame by appending all incoming rows
+     to `private$constructs_` once, preserving column types and order.
+  2. Build a replacement named ID vector by appending all incoming `nodeIds`
+     to `private$nodeIds_` once.
+  3. Only after both replacements have been built, assign each private field
+     and return `self` invisibly. Do not hash or invoke the scalar hook.
+
+Add roxygen method documentation stating this is an internal prevalidated
+hook and that it bypasses exported-function validation. Leave the existing
+`addNodeImpl()` implementation and all other callers untouched. This keeps
+import and CSV behavior independent of this change.
+
+### `tests/testthat/test-addNode.R` — Modify
+
+**Responsibility**: Cover the revised public contract and protect graph state
+and output compatibility.
+
+Retain existing tests and add the following using the existing graph-state
+snapshot helper:
+
+1. Verify scalar and batch acceptance of positive integers, whole doubles,
+   numeric strings (including whitespace, decimal, and exponent forms),
+   mixed missing values, scalar and vector all-`NA` logical IDs, `NULL`, and
+   zero-length values. Check integer output, exact row order, metadata
+   broadcasting, invisibility, and R6 identity.
+2. Reject factor and ordered-factor IDs, including
+   `factor(c("201826", "320128"))`, before mutation; the error must mention
+   `factor`. Reject nonmissing logical, fractional numeric and string IDs,
+   `NaN`, infinities, zero, negatives, values above integer max, malformed or
+   blank strings, classed vectors, nonempty lists, and dimensional metadata.
+   Include invalid values in the final batch position and verify both
+   constructs and ID map are unchanged. Test `.Machine$integer.max` as valid
+   and a representable value above it as invalid.
+3. Reject character matrices and arrays as names without changing graph state.
+   Test the positions reported for later missing and blank names and for a
+   later existing name; preserve the `already exists` fragment.
+4. Preserve both mocked deterministic collision tests, including their
+   unchanged-state assertions. Add a case where an incoming duplicate ID and
+   an existing-ID collision both occur at different positions: assert that the
+   first position in input order determines the error. Check that named input
+   vectors do not alter construct row names, label order, or ID map names.
+5. Compare a graph created by a valid batch to a graph built from equivalent
+   scalar calls, including a pre-existing node and mixed missing metadata.
+   Assert identical construct tables, ID maps, and `caugiGraph()` node order.
+   Exercise both paths' invisible returns. Add a scoped mock of `.makeNodeId()`
+   for a multi-node call and assert it is called exactly once per incoming
+   node; use a deterministic distinct ID for each name.
+6. Exercise a moderately sized batch, for example 1,000 distinct nodes, for
+   correctness and stable ordering, but impose no elapsed-time threshold.
+   Verify successful calls retain existing nodes and IDs.
+
+### `tests/testthat/test-graphBundle.R` — Modify
+
+**Responsibility**: Verify that the new batch insertion path interoperates
+with the portable bundle format.
+
+Add a focused batch-created graph round trip using existing bundle fixtures or
+a fresh temporary parent directory. Include pre-existing and newly batched
+nodes, distinct and missing concept IDs/domains, and an edge if convenient.
+After export and import, compare construct rows and named node IDs exactly.
+Do not change format schemas or existing round-trip behavior.
+
+### `man/addNode.Rd` and `man/CausalGraph.Rd` — Modify (generated)
+
+**Responsibility**: Ship generated help for the stricter `addNode()` contract
+and the new R6 implementation hook.
+
+Regenerate from roxygen comments; do not edit `.Rd` files by hand. Check the
+function signature and existing family links, the no-external-verification
+warning, accepted and rejected ID types, and the new bulk-hook method
+description. Inspect any unrelated generated differences instead of silently
+retaining them.
+
+### `.project/overview.qmd` — Modify
+
+**Responsibility**: Keep the package inventory, user guidance, and examples
+consistent with the revised behavior.
+
+- Amend the `addNode()` narrative and inventory with the stricter ID input
+  behavior and the compatibility change. Preserve the existing warning that
+  concept identifiers are not checked against Athena or an external
+  vocabulary.
+- Add `$addNodesImpl()` to the R6 method inventory, describe it as a
+  prevalidated bulk hook, and clarify that scalar and batch calls use
+  different implementation hooks. Add `.normalizeAddNodeConceptIds()` to the
+  internal inventory if implemented under that name.
+- Keep the limitation on CSV duplicate names and avoid implying that the new
+  `addNode()` rules have changed CSV imports.
+- Add a dated “What changed and why” entry. Load and follow the
+  `r-package-overview` skill when updating the document; render its HTML and
+  inspect the rendered result. Use the applicable R-style skill for any
+  modified executable R chunks.
+
+## Data Flow
+
+```text
+addNode() → validate names, normalize IDs and domains, preflight node IDs
+          → one node: existing addNodeImpl()
+          → multiple nodes: addNodesImpl(prevalidated rows, precomputed IDs)
+          → ordered construct table and named graph-local ID map
+          → caugi view and bundle export/import
+          → generated help and overview document the public contract
+```
+
+## Execution Checklist
+
+1. [ ] Inspect the working-tree status and retain the existing uncommitted task
+       005 implementation and other user changes. Load the applicable R-style
+       and `r-package-overview` skills.
+2. [ ] Add failing tests for dimensional names, name error positions,
+       factor/logical/fractional/non-finite concept IDs, accepted missing and
+       numeric-string IDs, and unchanged state on each failure category.
+3. [ ] Implement `.normalizeAddNodeConceptIds()` with the exact parsing,
+       range, type, and diagnostic contract above; wire it into `addNode()`.
+4. [ ] Add dimensional name rejection and positional missing/existing-name
+       diagnostics without changing duplicate-check priority.
+5. [ ] Replace the growing-prefix ID collision loop with vectorized incoming
+       and existing-ID checks, preserving the first offending position and
+       existing error wording.
+6. [ ] Add and document `$addNodesImpl()` so it prepares both replacements
+       before assignment and appends the batch and precomputed IDs once.
+7. [ ] Route only multi-node calls through the new hook; retain the scalar
+       `addNodeImpl()` path and invisible return behavior.
+8. [ ] Add scalar-versus-batch equivalence, ID hash-count, named-vector,
+       collision ordering, 1,000-node correctness, and bundle round-trip tests.
+9. [ ] Update `addNode()` roxygen documentation for stricter IDs, the
+       compatibility change, and the absence of external vocabulary
+       validation; regenerate `man/addNode.Rd` and `man/CausalGraph.Rd`.
+10. [ ] Update `.project/overview.qmd`, its R6 and internal inventories, and
+        change log; retain the separate CSV caveat.
+11. [ ] Run focused `test-addNode.R` and `test-graphBundle.R` tests, then the
+        full testthat suite and the standard package check when dependencies
+        permit. Report skipped tests and unavailable dependencies.
+12. [ ] Manually compare elapsed time for batches of 500, 2,000, and 5,000
+        nodes on the same environment against the reviewed baseline of roughly
+        0.46, 2.21, and 7.38 seconds respectively; report measurements without
+        turning them into a timing-based test or claiming a universal speedup.
+13. [ ] Render and inspect the overview HTML. Inspect generated documentation
+        and the final diff for unrelated changes, unchanged namespace and
+        dependencies, and preservation of the existing CSV behavior.

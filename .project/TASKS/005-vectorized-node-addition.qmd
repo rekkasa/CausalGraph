@@ -1,0 +1,269 @@
+# Code Implementation Plan
+
+## Overview
+
+Extend `CausalGraph::addNode()` so one call can add multiple named nodes
+programmatically, including optional per-node OMOP concept IDs and domains.
+Keep the existing exported function and mutable R6 graph, validate the entire
+batch before insertion, and insert nodes in input order through the existing
+scalar R6 implementation. The implementation is in R and uses existing
+package facilities and testthat; no new dependencies are needed.
+
+`spec.yaml` is the primary requirements source: `.project/OBJECTIVES.md`,
+`.project/ARCHITECTURE.md`, and `.project/STYLE_GUIDE.md` are absent. The
+spec's illustrative `CausalGraph::addNode(name = c(...))` omits the required
+graph argument; the supported complete call is
+`CausalGraph::addNode(causalGraph = graph, name = c("Node 1", "Node 2"))`.
+
+## Assumptions
+
+- The existing `addNode()` is the intended entry point; do not introduce a
+  separate bulk API, change its argument order, or change its return value.
+- `name` determines the batch size. `conceptId` and `domain` may each be a
+  scalar broadcast to every node or a vector of exactly that size. There is
+  no Cartesian product or partial recycling.
+- Validate the whole batch before modifying the graph. Ordinary input and
+  deterministic node-ID collision errors leave the graph unchanged. This is
+  not a transactional guarantee against unexpected failures during insertion,
+  such as memory exhaustion or a failure inside an overridden R6 method.
+- Preserve the existing concept-ID coercion rules, including the behavior of
+  `.coerceConceptId()` for scalar coercible values; tightening fractional or
+  other currently accepted scalar inputs is outside this change.
+- A `NULL` or zero-length `conceptId` continues to mean unspecified, as in
+  the current scalar API, and is broadcast as `NA_integer_`. `domain` must
+  instead be a character vector or a scalar logical `NA`; `NULL` and other
+  zero-length domains are errors. Accept an all-`NA` logical domain vector of
+  batch length as unspecified values as well.
+- Exact node names are retained, including surrounding whitespace; trimming
+  is only used to reject blank names. Uniqueness is based on exact strings,
+  consistent with the existing graph.
+- The existing CSV helper is a separate API and is not changed. Its known
+  duplicate-name limitation remains documented in the overview.
+
+## Language and Stack
+
+- **Language**: R 4.2 or later.
+- **Key packages**: R6 and existing package internals; testthat edition 3 for
+  tests; roxygen2 for generated reference documentation.
+- **Style conventions**: Follow existing public camelCase function and
+  argument names, base R data frames and `stop(..., call. = FALSE)` errors.
+  Follow the applicable project R-style skill when writing implementation,
+  tests, or executable Quarto chunks. Do not add a package dependency.
+
+## File Layout
+
+```text
+project-root/
+├── R/
+│   └── AddNode.R                         (modify)
+├── tests/
+│   └── testthat/
+│       └── test-addNode.R                (modify)
+├── man/
+│   └── addNode.Rd                        (modify; generated)
+└── .project/
+    ├── overview.qmd                      (modify)
+    └── TASKS/
+        └── 005-vectorized-node-addition.qmd (new; this plan)
+```
+
+No changes to `R/CausalGraph.R`, `.coerceConceptId()`, the CSV import API,
+`DESCRIPTION`, or the exported namespace are required. If documentation
+generation makes unrelated changes, investigate rather than retaining
+unexplained changes.
+
+## Module Specs
+
+### `R/AddNode.R` — Modify
+
+**Responsibility**: Validate and add one or more constructs to an existing
+`CausalGraph`, retaining the current public signature.
+
+**Exported function**:
+
+#### `addNode(causalGraph, name, conceptId = NA_integer_, domain = NA_character_)`
+
+- **Purpose**: Add a nonempty ordered batch of uniquely named nodes with
+  optional aligned OMOP metadata.
+- **Args**:
+  - `causalGraph` (`CausalGraph` R6 instance): Graph to mutate.
+  - `name` (`character` vector, length `n >= 1`): Exact node names. Every
+    element must be non-`NA`, nonblank after `trimws()`, unique within the
+    vector, and absent from the existing construct names.
+  - `conceptId` (atomic vector, `NULL`, or zero-length vector; default
+    `NA_integer_`): Optional concept IDs. Treat `NULL` and length zero as a
+    single `NA_integer_`; otherwise length must be one or `n`. Apply the
+    existing `.coerceConceptId()` to each scalar after broadcasting. IDs may
+    repeat; they are not uniqueness keys. Non-atomic containers such as lists
+    are rejected before coercion.
+  - `domain` (`character` vector or all-`NA` `logical` vector, default
+    `NA_character_`): Length one or `n`; normalize logical `NA` to
+    `NA_character_`. Each nonmissing string must occur in `omop_domains`.
+    Mixed logical values, factors, lists, and zero-length or `NULL` values
+    are rejected. Domains need not be unique.
+- **Returns**: The same `CausalGraph` instance, invisibly. Existing constructs
+  remain first; the new rows follow `name` order. Its construct table keeps
+  `name` and `domain` as character and `conceptId` as integer; each node also
+  receives the usual graph-local stable ID via `addNodeImpl()`.
+- **Errors**: Stop without a call on an invalid graph; invalid or missing
+  names; duplicate incoming names; existing names; unsupported metadata
+  types or lengths; invalid concept IDs or domains; or a deterministic
+  graph-local node-ID collision. Include the relevant argument name and, for
+  element-specific failures, the one-based input position and offending name
+  or value. Preserve useful existing message fragments: `CausalGraph`,
+  `already exists`, `positive integer`, and `valid OMOP domain`.
+- **Pseudocode**:
+  1. Check `inherits(causalGraph, "CausalGraph")` before accessing graph state.
+  2. Require a nonempty character `name` vector with no `NA` and no
+     whitespace-only element. Retain the original strings. Reject the first
+     repeated name using exact matching, then the first name present in
+     `causalGraph$constructs()$name`. Perform these checks before any
+     mutation.
+  3. Set `n` to the length of `name`. Normalize a `NULL` or zero-length
+     `conceptId` to `NA_integer_`. Reject other non-atomic inputs. For both
+     metadata arguments, require length one or `n`; report the actual and
+     expected lengths. Explicitly broadcast only length-one vectors.
+  4. Verify the domain type before elementwise checks. Convert allowed
+     all-`NA` logical vectors to character `NA`; reject other non-character
+     vectors. Validate each nonmissing domain against `omop_domains`, and
+     include the allowed domain list in an invalid-domain error as today.
+  5. Coerce each aligned concept ID using the existing scalar
+     `.coerceConceptId()`. Catch and rethrow its error with the element index
+     and node name while preserving its underlying message. Complete all
+     normalization and validation before touching the graph.
+  6. Compute `.makeNodeId()` for each incoming name before insertion. Check
+     that generated IDs are distinct from each other and from all values of
+     `causalGraph$nodeIds()`. On collision, stop with the existing
+     `Could not assign a unique bundle node ID` wording and identify the
+     offending node. This preflight matters because `addNodeImpl()` currently
+     appends a construct before checking its ID. Do not modify the stored ID
+     map during preflight.
+  7. Iterate over `seq_len(n)` and invoke
+     `causalGraph$addNodeImpl(name[i], normalizedConceptIds[i],
+     normalizedDomains[i])` once per node. Return the original graph
+     invisibly.
+
+**Documentation changes**: Update the roxygen title, description, parameter
+types, recycling rules, validation-before-insertion behavior, and examples.
+Show the requested two-name call with an explicit graph and an example pairing
+different IDs and domains. State that domains and IDs are recorded, not
+validated against an external vocabulary. Keep the existing scalar example
+and `@family construction`.
+
+**Dependencies**: Existing `CausalGraph` methods, `.coerceConceptId()`,
+`omop_domains`, and `.makeNodeId()`; no new packages.
+
+### `tests/testthat/test-addNode.R` — Modify
+
+**Responsibility**: Exercise the public API, backward compatibility, data
+alignment, and non-mutation on validation failures.
+
+Retain all existing tests and add focused cases:
+
+1. The spec case, supplying a graph explicitly, inserts `c("Node 1", "Node 2")`
+   in order with integer `NA` IDs and character `NA` domains.
+2. Pairwise vectors containing distinct IDs and domains, including per-item
+   `NA`, produce exactly aligned construct rows. Verify scalar `conceptId`
+   and scalar `domain` are independently broadcast; test one scalar with one
+   vector in both directions. Check repeated IDs and domains are accepted.
+3. Check scalar calls, numeric-string ID coercion, omitted/`NULL`/zero-length
+   `conceptId`, native-pipe chaining, invisibility via `withVisible()`, and
+   R6 identity (`identical()` on the returned and input graphs).
+4. Reject non-character, zero-length, missing, `NA`, empty and whitespace-only
+   names; reject exact duplicates within a batch and names already present.
+   Verify names that differ only by surrounding whitespace remain distinct.
+5. Reject incompatible non-scalar metadata lengths, lists, invalid domain
+   types and invalid domain values; cover `NULL` and zero-length domains,
+   mixed logical domains, and accepted all-`NA` logical domains. Reject an
+   invalid ID in a later position, including zero, a negative number, and an
+   uncoercible string in representative cases.
+6. For each distinct validation-failure category, snapshot both
+   `$constructs()` and `$nodeIds()` on a graph with a pre-existing node and
+   assert equality after the error. In particular test invalid metadata or a
+   duplicate in the last position, so a sequential partial insertion would be
+   detected.
+7. Test the node-ID preflight without relying on an actual SHA-256 collision:
+   use the repository's existing testthat mocking support to temporarily
+   replace `.makeNodeId()` with a deterministic function that gives two new
+   names the same token; separately return an existing node's token for a new
+   name. In both cases assert the collision error and unchanged construct and
+   ID snapshots. Install the mock only after constructing the fixture graph,
+   and scope it to the test.
+8. For a successful multi-node insertion, check `$nodeIds()` has one unique,
+   stable mapping per construct, and build `caugiGraph()` to verify the new
+   nodes are usable. The bundle format itself is unchanged; existing bundle
+   round-trip tests remain regression coverage.
+
+Use precise but robust message matching rather than asserting every full error
+string. Do not call implementation hooks directly to exercise public behavior,
+except for deliberately scoped mocking of `.makeNodeId()`.
+
+### `man/addNode.Rd` — Modify (generated)
+
+**Responsibility**: Ship the generated public reference for the revised
+contract. Regenerate from `R/AddNode.R` with the project's roxygen2 workflow;
+do not manually edit the `.Rd`. Confirm the signature stays unchanged and
+the help page describes broadcasting, aligned vectors, validation, and both
+scalar and multi-node examples.
+
+### `.project/overview.qmd` — Modify
+
+**Responsibility**: Keep the package overview and runnable examples aligned
+with the implemented API.
+
+- Update the `addNode()` inventory row and the construction narrative to say
+  it accepts one or more names, with scalar or pairwise metadata.
+- Add a small runnable example using a separate graph so the existing study
+  example and its downstream assumptions remain unchanged. Show the explicit
+  graph argument and multiple names; include aligned or broadcast metadata.
+- Explain batch validation and the scoped non-mutation guarantee, exact-name
+  uniqueness, and metadata lengths. Keep the independent CSV duplicate-name
+  caveat and the existing warning that identifiers are not externally
+  verified.
+- Add a concise entry in “What changed and why” dated on the implementation
+  date. Render the overview and inspect the HTML as required by the
+  `r-package-overview` skill. Follow applicable R-style instructions for the
+  changed executable chunk.
+
+## Data Flow
+
+```text
+Caller: name[n], conceptId[1 or n], domain[1 or n]
+  → R/AddNode.R: validate, broadcast, coerce and preflight local IDs
+  → CausalGraph$addNodeImpl(): append scalar construct rows and node IDs
+  → $constructs(), $nodeIds(), and $caugiGraph(): ordered graph state
+  → generated help and overview: describe and demonstrate the public contract
+```
+
+## Execution Checklist
+
+1. [ ] Load and follow the applicable R-style and R-package-overview skills;
+       verify the working tree before changing files.
+2. [ ] Add name, graph and exact-duplicate validation to `R/AddNode.R` without
+       mutating the R6 object; preserve relevant existing error fragments.
+3. [ ] Implement explicit metadata length checks and scalar broadcasting;
+       normalize `conceptId` and `domain` according to the contract.
+4. [ ] Validate and coerce each aligned concept ID using
+       `.coerceConceptId()`; validate every domain and report item positions.
+5. [ ] Precompute and collision-check all local node IDs before the first
+       mutation, including collisions against existing graph IDs.
+6. [ ] Insert valid nodes sequentially with the existing scalar
+       `addNodeImpl()` and return the original graph invisibly.
+7. [ ] Update roxygen documentation and examples in `R/AddNode.R`, retaining
+       the scalar example and existing signature.
+8. [ ] Add the success, alignment, broadcasting, type, length, name and
+       backward-compatibility tests specified above.
+9. [ ] Add unchanged-state assertions for later-element validation failures
+       and mocked incoming/incoming and incoming/existing node-ID collisions.
+10. [ ] Regenerate documentation with `roxygen2::roxygenise()` or the
+        project's equivalent and inspect `man/addNode.Rd` and any generated
+        diff; confirm `NAMESPACE` needs no changes.
+11. [ ] Update `.project/overview.qmd` inventory, narrative, example and
+        change log; retain the CSV caveat.
+12. [ ] Run the focused `test-addNode.R` tests, then the full testthat suite;
+        run the package's standard check if dependencies are available.
+13. [ ] Render `.project/overview.qmd` to HTML and inspect the output,
+        including the new example; report unavailable dependencies or skipped
+        tests rather than claiming they passed.
+14. [ ] Review the final diff for unrelated changes and confirm no new
+        dependency, API entry point, or CSV behavior was introduced.

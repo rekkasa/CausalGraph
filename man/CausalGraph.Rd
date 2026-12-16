@@ -40,6 +40,7 @@ validation, analytics, binding, execution, and serialization families.
     \item \href{#method-CausalGraph-adjustmentSets}{\code{CausalGraph$adjustmentSets()}}
     \item \href{#method-CausalGraph-nodeIds}{\code{CausalGraph$nodeIds()}}
     \item \href{#method-CausalGraph-addNodeImpl}{\code{CausalGraph$addNodeImpl()}}
+    \item \href{#method-CausalGraph-addNodesImpl}{\code{CausalGraph$addNodesImpl()}}
     \item \href{#method-CausalGraph-addEdgeImpl}{\code{CausalGraph$addEdgeImpl()}}
     \item \href{#method-CausalGraph-setRoleImpl}{\code{CausalGraph$setRoleImpl()}}
     \item \href{#method-CausalGraph-bindPhenotypeImpl}{\code{CausalGraph$bindPhenotypeImpl()}}
@@ -216,6 +217,33 @@ names; values are local ID tokens.
       \item{\code{name}}{Node name.}
       \item{\code{conceptId}}{OMOP concept ID or \code{NA_integer_}.}
       \item{\code{domain}}{OMOP domain string or NA.}
+    }
+    \if{html}{\out{</div>}}
+  }
+}
+
+\if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-CausalGraph-addNodesImpl"></a>}}
+\if{latex}{\out{\hypertarget{method-CausalGraph-addNodesImpl}{}}}
+\subsection{\code{CausalGraph$addNodesImpl()}}{
+  Add one or more prevalidated nodes to the DAG. This is a
+low-level prevalidated implementation hook for multi-node \code{addNode()}
+calls. It bypasses exported-function validation; callers are
+responsible for its preconditions, as with other \verb{*Impl} hooks.
+Single-node calls continue to use \code{addNodeImpl()}.
+  \subsection{Usage}{
+    \if{html}{\out{<div class="r">}}
+    \preformatted{CausalGraph$addNodesImpl(constructs, nodeIds)}
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Arguments}{
+    \if{html}{\out{<div class="arguments">}}
+    \describe{
+      \item{\code{constructs}}{Data frame with new construct rows and exactly the
+\code{name}, \code{conceptId}, and \code{domain} columns, already validated and
+ordered by the caller.}
+      \item{\code{nodeIds}}{Named character vector with one precomputed ID per row;
+names are the corresponding exact construct names in the same order.}
     }
     \if{html}{\out{</div>}}
   }

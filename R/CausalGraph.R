@@ -188,6 +188,30 @@ CausalGraph <- R6::R6Class(
       invisible(self)
     },
 
+    #' @description Add one or more prevalidated nodes to the DAG. This is a
+    #'   low-level prevalidated implementation hook for multi-node `addNode()`
+    #'   calls. It bypasses exported-function validation; callers are
+    #'   responsible for its preconditions, as with other `*Impl` hooks.
+    #'   Single-node calls continue to use `addNodeImpl()`.
+    #' @param constructs Data frame with new construct rows and exactly the
+    #'   `name`, `conceptId`, and `domain` columns, already validated and
+    #'   ordered by the caller.
+    #' @param nodeIds Named character vector with one precomputed ID per row;
+    #'   names are the corresponding exact construct names in the same order.
+    addNodesImpl = function(constructs, nodeIds) {
+      replacementConstructs <- rbind(
+        private$constructs_,
+        constructs
+      )
+      replacementNodeIds <- c(
+        private$nodeIds_,
+        nodeIds
+      )
+      private$constructs_ <- replacementConstructs
+      private$nodeIds_ <- replacementNodeIds
+      invisible(self)
+    },
+
     #' @description Add a directed edge to the DAG.
     #' @param cause Cause node name.
     #' @param effect Effect node name.
